@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from watchless.adapters import Adapters
 from watchless.errors import WatchlessError
@@ -16,20 +16,23 @@ from watchless.library import STAGES, Library
 from watchless.transcriber import Transcript
 
 Event = tuple[str, Any]
+StageStatus = Literal["waiting", "running", "done", "failed"]
+JobStatus = Literal["running", "done", "failed", "cancelled"]
+JobKind = Literal["new", "resume", "regenerate"]
 
 
 @dataclass
 class Stage:
     name: str
-    status: str = "waiting"  # waiting, running, done, failed
+    status: StageStatus = "waiting"
     progress: float = 0.0
 
 
 @dataclass
 class Job:
     video_id: str
-    kind: str = "new"  # new, resume, regenerate
-    status: str = "running"  # running, done, failed, cancelled
+    kind: JobKind = "new"
+    status: JobStatus = "running"
     stages: dict[str, Stage] = field(default_factory=lambda: {n: Stage(n) for n in STAGES})
     frames: list[Frame] = field(default_factory=list[Frame])
     no_speech: bool = False
@@ -70,7 +73,7 @@ class JobRunner:
     def running(self) -> Job | None:
         return self.job if self.job and self.job.status == "running" else None
 
-    def start(self, video_id: str, kind: str = "new") -> Job:
+    def start(self, video_id: str, kind: JobKind = "new") -> Job:
         """kind is new, resume (an incomplete entry) or regenerate (a partial or complete entry)."""
         if self.running:
             raise WatchlessError("busy", "A video is already processing", 409)
@@ -238,7 +241,7 @@ class JobRunner:
         job.status = "done"
         self._emit(job, "done", {"videoId": vid})
 
-    def _stage(self, job: Job, stage: str, status: str) -> None:
+    def _stage(self, job: Job, stage: str, status: StageStatus) -> None:
         job.stages[stage].status = status
         self._emit(job, "stage", {"stage": stage, "status": status})
 

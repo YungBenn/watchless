@@ -50,7 +50,7 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
-  const body = await response.json();
+  const body = response.status === 204 ? undefined : await response.json();
   if (!response.ok) throw new ApiError(body.error?.code ?? 'failed', body.error?.message ?? response.statusText);
   return body as T;
 }
@@ -109,10 +109,4 @@ export const getLibrary = (q: string) => request<LibraryEntry[]>(`/api/library?q
 
 export const getEntry = (videoId: string) => request<LibraryDetail>(`/api/library/${videoId}`);
 
-export async function deleteEntry(videoId: string): Promise<void> {
-  const response = await fetch(`/api/library/${videoId}`, { method: 'DELETE' });
-  if (!response.ok) {
-    const body = await response.json();
-    throw new ApiError(body.error?.code ?? 'failed', body.error?.message ?? response.statusText);
-  }
-}
+export const deleteEntry = (videoId: string) => request<void>(`/api/library/${videoId}`, { method: 'DELETE' });
