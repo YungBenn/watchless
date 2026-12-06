@@ -12,7 +12,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from watchless.adapters import select_adapters
+from watchless.adapters import Adapters, select_adapters
 from watchless.errors import WatchlessError
 from watchless.estimate import long_video_estimate
 from watchless.jobs import Job, JobRunner
@@ -24,8 +24,8 @@ class StartJob(BaseModel):
     url: str
 
 
-def create_app(library: Path, adapters: str, static: Path | None = None) -> FastAPI:
-    runner = JobRunner(Library(library), select_adapters(adapters))
+def create_app(library: Path, adapters: str | Adapters, static: Path | None = None) -> FastAPI:
+    runner = JobRunner(Library(library), select_adapters(adapters) if isinstance(adapters, str) else adapters)
     app = FastAPI(title="Watchless")
 
     @app.exception_handler(WatchlessError)
