@@ -11,7 +11,7 @@ from conftest import Server
 from test_job_happy_path import URL, VIDEO_ID, read_events
 
 from watchless.adapters import Adapters
-from watchless.transcriber import FakeTranscriber, RealTranscriber, Segment, Transcript
+from watchless.transcriber import FakeTranscriber, RealTranscriber, Segment, Transcript, from_whisper
 from watchless.video_source import FakeVideoSource
 from watchless.writer import FakeWriter
 
@@ -57,6 +57,47 @@ def test_no_speech_is_reported_not_an_error(client: httpx.Client, server: Server
     assert snapshot["language"] is None
     assert snapshot["error"] is None
     assert (server.library / VIDEO_ID / "article.md").read_text()
+
+
+def whisper_segment(
+    start: float, text: str, logprob: float = -0.3, no_speech: float = 0.01
+) -> dict[str, object]:
+    return {
+        "start": start,
+        "end": start + 2,
+        "text": f" {text}",
+        "avg_logprob": logprob,
+        "no_speech_prob": no_speech,
+    }
+
+
+def test_unsure_speech_stays_in_the_saved_transcript() -> None:
+    result = {
+        "language": "en",
+        "segments": [
+            whisper_segment(0, "Hello everyone, welcome back."),
+            whisper_segment(2, "mumbled but real words here", logprob=-1.4),
+            whisper_segment(4, "   "),
+        ],
+    }
+    transcript = from_whisper(result)
+    assert transcript is not None
+    assert [s.text for s in transcript.segments] == [
+        "Hello everyone, welcome back.",
+        "mumbled but real words here",
+    ]
+
+
+@pytest.mark.parametrize(
+    "segments",
+    [
+        [whisper_segment(0, "Thank you.", logprob=-1.2)],  # a hallucination on a tone
+        [whisper_segment(0, "la la la la la", logprob=-0.5, no_speech=0.9)],  # Whisper itself says silence
+        [],
+    ],
+)
+def test_no_confident_speech_means_no_speech(segments: list[dict[str, object]]) -> None:
+    assert from_whisper({"language": "en", "segments": segments}) is None
 
 
 def make_clip(path: Path, speech: bool) -> None:

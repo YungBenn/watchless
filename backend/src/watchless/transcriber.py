@@ -60,10 +60,23 @@ class FakeTranscriber:
 MODEL = "mlx-community/whisper-large-v3-turbo"
 
 # Whisper's own no_speech_prob stays near 0 on silence and tones (it hallucinates "Thank you." or a
-# stray word), so no speech is judged from the output: drop low-confidence segments, and call a
-# Video with under a few words in total speechless. ponytail: a VAD pass if music-only Videos still leak.
+# stray word), so no speech is judged from the output too: a Video whose confident segments (decent
+# avg_logprob, and not flagged by no_speech_prob) hold under a few words is speechless. The judgement
+# never edits the Transcript: unsure segments of a Video with speech are kept.
+# ponytail: a VAD pass if music-only Videos still leak.
 MIN_LOGPROB = -1.0
+MAX_NO_SPEECH = 0.6
 MIN_WORDS = 3
+
+
+def from_whisper(result: dict[str, Any]) -> Transcript | None:
+    """mlx-whisper's result as a Transcript, or None when it holds no real speech."""
+    raw = [s for s in result["segments"] if s["text"].strip()]
+    confident = [s for s in raw if s["avg_logprob"] > MIN_LOGPROB and s["no_speech_prob"] < MAX_NO_SPEECH]
+    if sum(len(s["text"].split()) for s in confident) < MIN_WORDS:
+        return None
+    segments = [Segment(float(s["start"]), float(s["end"]), s["text"].strip()) for s in raw]
+    return Transcript(language=str(result["language"]), segments=segments)
 
 
 class RealTranscriber:
@@ -92,11 +105,4 @@ class RealTranscriber:
                     condition_on_previous_text=False,
                 ),
             )
-        segments = [
-            Segment(float(s["start"]), float(s["end"]), s["text"].strip())
-            for s in result["segments"]
-            if s["text"].strip() and s["avg_logprob"] > MIN_LOGPROB
-        ]
-        if sum(len(s.text.split()) for s in segments) < MIN_WORDS:
-            return None
-        return Transcript(language=str(result["language"]), segments=segments)
+        return from_whisper(result)
