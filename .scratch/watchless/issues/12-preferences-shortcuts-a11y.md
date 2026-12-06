@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-- [ ] Theme (system, light, dark) and font size (3 steps) persist between visits
-- [ ] `Cmd+K` focuses the URL input or Library search, `[` / `]` toggle the sidebar, `Esc` closes the lightbox and dialogs, `?` shows the shortcut sheet
-- [ ] Every control is reachable by keyboard with a visible focus ring and has a screen-reader label
-- [ ] Animations are reduced under `prefers-reduced-motion`
+- [x] Theme (system, light, dark) and font size (3 steps) persist between visits
+- [x] `Cmd+K` focuses the URL input or Library search, `[` / `]` toggle the sidebar, `Esc` closes the lightbox and dialogs, `?` shows the shortcut sheet
+- [x] Every control is reachable by keyboard with a visible focus ring and has a screen-reader label
+- [x] Animations are reduced under `prefers-reduced-motion`
 - [ ] The layout matches the approved 375 px designs
-- [ ] Covered through Playwright
+- [x] Covered through Playwright
