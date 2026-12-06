@@ -32,6 +32,7 @@ class Job:
     stages: dict[str, Stage] = field(default_factory=lambda: {n: Stage(n) for n in STAGES})
     frames: list[Frame] = field(default_factory=list[Frame])
     no_speech: bool = False
+    language: str | None = None
     article: str = ""
     error: dict[str, str] | None = None
     subscribers: list[asyncio.Queue[Event]] = field(default_factory=list[asyncio.Queue[Event]])
@@ -44,6 +45,7 @@ class Job:
             "stages": [vars(s) for s in self.stages.values()],
             "frames": [asdict(f) for f in self.frames],
             "noSpeech": self.no_speech,
+            "language": self.language,
             "article": self.article,
             "error": self.error,
         }
@@ -116,6 +118,9 @@ class JobRunner:
                     lambda: extract_frames(video, lib.frames_dir(vid), meta.duration, reporter("frames")),
                 ),
             )
+            if transcript:
+                job.language = transcript.language
+                self._emit(job, "language", {"language": job.language})
             if transcript is None:
                 job.no_speech = True
                 self._emit(job, "no_speech", {})

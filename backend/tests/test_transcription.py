@@ -33,7 +33,10 @@ def test_canned_transcript_with_progress(client: httpx.Client, server: Server) -
     assert 0 < percents[0] < 1
     assert percents[-1] == 1
     assert not any(name == "no_speech" for name, _ in events)
-    assert client.get("/api/jobs/current").json()["noSpeech"] is False
+    assert ("language", {"language": "fr"}) in events
+    snapshot = client.get("/api/jobs/current").json()
+    assert snapshot["noSpeech"] is False
+    assert snapshot["language"] == "fr"
 
     transcript = json.loads((server.library / VIDEO_ID / "transcript.json").read_text())
     assert transcript == {
@@ -51,6 +54,7 @@ def test_no_speech_is_reported_not_an_error(client: httpx.Client, server: Server
     assert events[-1][0] == "done", "no speech is not a failure"
     snapshot = client.get("/api/jobs/current").json()
     assert snapshot["noSpeech"] is True
+    assert snapshot["language"] is None
     assert snapshot["error"] is None
     assert (server.library / VIDEO_ID / "article.md").read_text()
 
