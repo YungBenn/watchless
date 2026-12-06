@@ -13,11 +13,18 @@ export interface JobError {
   message: string;
 }
 
+export interface Frame {
+  index: number;
+  file: string;
+  time: number;
+}
+
 export interface JobSnapshot {
   videoId: string;
   kind: 'new' | 'resume' | 'regenerate';
   status: 'running' | 'done' | 'failed';
   stages: Stage[];
+  frames: Frame[];
   article: string;
   error: JobError | null;
 }

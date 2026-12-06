@@ -11,7 +11,10 @@ from watchless.errors import WatchlessError
 
 Progress = Callable[[float], None]
 
-FIXTURE_VIDEO = Path(__file__).parent / "fixtures" / "video.mp4"
+FIXTURES = Path(__file__).parent / "fixtures"
+FIXTURE_VIDEO = FIXTURES / "video.mp4"
+BUSY_ID = "busyvideo01"
+"""The fake serves busy.mp4 for this id: 90 cuts in 108 s, more Frames than the cap allows."""
 
 # What the user is told when a Video can't be processed: code -> (HTTP status, plain explanation).
 VIDEO_ERRORS = {
@@ -74,7 +77,7 @@ FAKE_FAILURES = {
     "offline_vid": "network",
     "live_stream": "live",
 }
-FAKE_DURATIONS = {"long_4_hour": 4 * 3600, "exactly_3_h": 3 * 3600}
+FAKE_DURATIONS = {"long_4_hour": 4 * 3600, "exactly_3_h": 3 * 3600, BUSY_ID: 108}
 
 
 class FakeVideoSource:
@@ -96,7 +99,11 @@ class FakeVideoSource:
         for step in range(1, 6):
             time.sleep(0.05)
             progress(step / 5)
-        return Path(shutil.copy(FIXTURE_VIDEO, dest_dir / "video.mp4"))
+        return Path(
+            shutil.copy(
+                FIXTURES / "busy.mp4" if video_id == BUSY_ID else FIXTURE_VIDEO, dest_dir / "video.mp4"
+            )
+        )
 
 
 def classify(message: str) -> str:

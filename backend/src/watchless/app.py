@@ -1,12 +1,13 @@
 """The single server: the HTTP API plus the built page."""
 
 import asyncio
+import re
 from collections.abc import AsyncIterable
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -70,6 +71,15 @@ def create_app(library: Path, adapters: str, static: Path | None = None) -> Fast
     async def job_events(job: Annotated[Job, Depends(current_job)]) -> AsyncIterable[ServerSentEvent]:
         async for name, data in runner.events(job):
             yield ServerSentEvent(event=name, data=data)
+
+    @app.get("/api/library/{video_id}/frames/{name}")
+    async def frame_image(video_id: str, name: str) -> FileResponse:
+        file = library / video_id / "frames" / name
+        if not (
+            re.fullmatch(r"[\w-]{11}", video_id) and re.fullmatch(r"\d{4}\.jpg", name) and file.is_file()
+        ):
+            raise WatchlessError("not_found", "No such Frame", 404)
+        return FileResponse(file, media_type="image/jpeg")
 
     if static and static.is_dir():
         app.mount("/", StaticFiles(directory=static, html=True), name="page")
