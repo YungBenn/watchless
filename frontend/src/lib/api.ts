@@ -13,11 +13,18 @@ export interface JobError {
   message: string;
 }
 
+export interface Frame {
+  index: number;
+  file: string;
+  time: number;
+}
+
 export interface JobSnapshot {
   videoId: string;
   kind: 'new' | 'resume' | 'regenerate';
   status: 'running' | 'done' | 'failed';
   stages: Stage[];
+  frames: Frame[];
   article: string;
   error: JobError | null;
 }
@@ -76,7 +83,7 @@ export interface LibraryEntry {
 
 export interface LibraryDetail extends LibraryEntry {
   article: string;
-  frames: { time: number; file: string }[];
+  frames: Frame[];
   partial: boolean;
   visualsOnly: boolean;
 }

@@ -11,6 +11,7 @@ import httpx
 import pytest
 import uvicorn
 
+from watchless.adapters import Adapters
 from watchless.app import create_app
 
 
@@ -21,9 +22,15 @@ class Server:
 
 
 @pytest.fixture
-def server(tmp_path: Path) -> Iterator[Server]:
+def adapters() -> str | Adapters:
+    """Override in a test module to pick a fake scenario."""
+    return "fake"
+
+
+@pytest.fixture
+def server(tmp_path: Path, adapters: str | Adapters) -> Iterator[Server]:
     library = tmp_path / "library"
-    app = create_app(library=library, adapters="fake")
+    app = create_app(library=library, adapters=adapters)
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
