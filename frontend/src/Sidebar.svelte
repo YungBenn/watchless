@@ -51,6 +51,11 @@
   <button class="wl-btn wl-btn--secondary side__new" type="button" onclick={() => library.close()}>
     <Icon name="plus" /> New video
   </button>
+  {#if job.status}
+    <button class="side__live" type="button" onclick={() => library.close()}>
+      <span class="wl-badge__dot"></span>{job.status.text}
+    </button>
+  {/if}
   <label class="side__search">
     <Icon name="search" />
     <input id="library-search" type="search" aria-label="Search the Library" placeholder="Search title or channel" bind:value={library.q} />

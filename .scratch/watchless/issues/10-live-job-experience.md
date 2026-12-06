@@ -6,10 +6,10 @@
 
 **Status:** ready-for-agent
 
-- [ ] The view follows new text, stops following when I scroll up and shows "Jump to latest"
-- [ ] The table of contents updates as headings stream in
-- [ ] The tab title shows progress, for example "Transcribing 42% · Watchless"
-- [ ] Refreshing the page reconnects to the active Job and catches up from the snapshot
-- [ ] The sidebar shows the active Job's live status from any view
-- [ ] Pipeline progress is announced through a live region
-- [ ] Covered through Playwright
+- [x] The view follows new text, stops following when I scroll up and shows "Jump to latest"
+- [x] The table of contents updates as headings stream in
+- [x] The tab title shows progress, for example "Transcribing 42% · Watchless"
+- [x] Refreshing the page reconnects to the active Job and catches up from the snapshot
+- [x] The sidebar shows the active Job's live status from any view
+- [x] Pipeline progress is announced through a live region
+- [x] Covered through Playwright

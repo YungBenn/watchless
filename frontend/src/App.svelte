@@ -28,6 +28,21 @@
   job.load();
   checkHealth();
 
+  // The tab title shows progress, so it can be followed from another tab.
+  $effect(() => {
+    document.title = job.status ? `${job.status.text} · Watchless` : 'Watchless';
+  });
+
+  // Screen readers hear the stage and every 10%, not every tick.
+  let announcement = $state('');
+  $effect(() => {
+    const cur = job.current;
+    if (!cur) return;
+    if (cur.status === 'done') announcement = 'Article ready';
+    else if (cur.status === 'failed') announcement = cur.error?.message ?? "Couldn't finish";
+    else if (job.status) announcement = job.status.text.replace(/\d+%/, `${Math.floor(job.status.pct / 10) * 10}%`);
+  });
+
   // A Job that stopped for missing credentials shows the setup commands too.
   $effect(() => {
     if (job.current?.error?.code === 'missing_credentials') checkHealth();
@@ -92,6 +107,7 @@
       </button>
     </div>
   </header>
+  <div class="wl-vh-sr" role="status" aria-live="polite">{announcement}</div>
   <Sidebar />
   <button class="app__scrim" type="button" tabindex="-1" aria-hidden="true" onclick={() => (ui.sidebar = false)}></button>
   <main class="app__main" id="main" tabindex="-1">
