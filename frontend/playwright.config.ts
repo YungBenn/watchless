@@ -27,6 +27,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1, // one fake-backed server, reset before each test by e2e/fixtures.ts
   forbidOnly: !!process.env.CI,
+  // A whole fake Job runs in a few seconds locally; CI's virtual Macs extract Frames more slowly.
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
