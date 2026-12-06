@@ -1,6 +1,23 @@
+<div align="center">
+
 # Watchless
 
-Paste a YouTube link, get a complete, detailed Article about the Video. See `IDEA.md` for the plan and `GLOSSARY.md` for the vocabulary.
+**Don't watch it. Read it.**
+
+Paste a YouTube link, get a complete, detailed article about the video, even when it has no captions.
+
+[![CI](https://github.com/YungBenn/watchless/actions/workflows/ci.yml/badge.svg)](https://github.com/YungBenn/watchless/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform: macOS on Apple Silicon](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Apple%20Silicon-lightgrey)
+![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB)
+![Svelte 5](https://img.shields.io/badge/svelte-5-FF3E00)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img alt="Watchless showing an Article with its table of contents, timestamps and a Frame" src="docs/screenshot-light.png">
+</picture>
+
+</div>
 
 > [!NOTE]
 > Watchless is a personal tool that runs only on your own Mac (macOS on Apple Silicon). It is not meant to be hosted as a public service.
@@ -8,24 +25,64 @@ Paste a YouTube link, get a complete, detailed Article about the Video. See `IDE
 > - **YouTube**: it downloads Videos with yt-dlp, which YouTube's terms of service do not allow. You are responsible for how you use it.
 > - **Cost**: writing an Article calls the Anthropic API with your own credentials, and you pay for that usage. A Claude Pro or Max subscription does not include API usage.
 
-## Commands
+## Why
 
-Needs macOS on Apple Silicon with `uv`, `ffmpeg` and Bun (Bun only to build the page).
+Tools like Gemini only write a really detailed summary of a YouTube video when the video has a transcript. Many videos have none, which leaves watching them. Watchless makes its own Transcript from the audio and reads the screen from the video's Frames, so every video can be read.
+
+## Features
+
+- **Complete Articles, not summaries.** Every point, example, number, name and caveat is kept, in sections that follow the video's chapters.
+- **Works without captions.** Speech is transcribed locally with Whisper on the Apple GPU, in about 100 languages.
+- **Sees the screen.** Slides, code, charts and demos are captured at each scene change and placed in the Article where they are discussed.
+- **Written in the video's language.** An Indonesian video gives an Indonesian Article, an English one an English Article.
+- **Clickable timestamps.** Every `[12:34]` opens the video at that moment.
+- **Live progress.** Watch each Stage run, then read the Article as it streams in. Refreshing the page reconnects to the running Job.
+- **Library.** Every past Video, searchable and opened instantly. Resume a stopped Job, or Regenerate an Article without downloading or transcribing again.
+- **Made for reading.** Table of contents, reading progress, Frame lightbox, three font sizes, light and dark mode, keyboard shortcuts, copy or download as Markdown.
+- **Visuals-only videos.** A video with no speech, such as music only, still gets an Article written from its Frames.
+
+## Quick start
+
+You need:
+
+- macOS on Apple Silicon
+- [`uv`](https://docs.astral.sh/uv/), [`ffmpeg`](https://ffmpeg.org/) and [Bun](https://bun.sh/) (Bun only builds the page): `brew install uv ffmpeg oven-sh/bun/bun`
+- An [Anthropic API](https://console.anthropic.com/) account, separate from a claude.ai subscription
+- About 1.5 GB of disk for the Whisper model, downloaded on first use
+
+```sh
+git clone https://github.com/YungBenn/watchless.git
+cd watchless
+make install
+ant auth login        # or: export ANTHROPIC_API_KEY=sk-ant-...
+make run
+```
+
+Open http://127.0.0.1:8765, paste a YouTube link and press **Read it**. A one-hour video takes about 5 to 10 minutes and costs roughly $0.30 to $0.80 in API usage.
+
+To send Claude requests through a proxy such as 9router, copy `.env.example` to `.env` (gitignored) and fill it in; `make run` and `make dev` load it.
+
+## Configuration
+
+Settings are read once when the server starts.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `PORT` (`WATCHLESS_PORT`) | `8765` | The port, for example `make run PORT=8800`. |
+| `WATCHLESS_LIBRARY` | `library/` in the repo | Where Library entries are stored. |
+| `ADAPTERS` (`WATCHLESS_ADAPTERS`) | `real` | `fake` swaps yt-dlp, Whisper and Claude for fakes, for example `make run ADAPTERS=fake`. Frames are always extracted for real with ffmpeg. |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | none | Anthropic credentials and an optional proxy URL. `ant auth login` works too. |
+
+The Whisper model is cached by Hugging Face in `~/.cache/huggingface`. Set `HF_HOME` to keep it elsewhere.
+
+## Development
 
 | Command | What it does |
 |---|---|
 | `make install` | Installs backend (`uv sync`) and frontend (`bun install`) dependencies. |
-| `make run` | Builds the page if it is out of date, then starts the single server at http://127.0.0.1:8765. It serves the API and the built page; neither Bun nor Node runs. |
+| `make run` | Builds the page if it is out of date, then starts the single server. It serves the API and the built page; neither Bun nor Node runs. |
 | `make dev` | Starts the backend plus the Vite dev server with hot reload (it prints its URL). Vite proxies `/api` to the backend. |
-| `make gate` | The full check every change must pass: backend format, lint (ruff), typecheck (pyright) and tests (pytest), frontend typecheck (svelte-check), lint (eslint) and build, then Playwright against the built page served by the fake-backed server on a free port. |
-
-Settings, read once when the server starts:
-
-- `ADAPTERS=fake` (`WATCHLESS_ADAPTERS`) uses the fake Video source, Transcriber and Writer instead of `yt-dlp`, Whisper and Claude, for example `make run ADAPTERS=fake`. Frames are always extracted for real with ffmpeg.
-- `PORT=8800` (`WATCHLESS_PORT`) changes the port, default 8765.
-- `WATCHLESS_LIBRARY` moves the Library, default `library/` in the repo.
-
-Writing the Article needs Anthropic API credentials: run `ant auth login`, or set `ANTHROPIC_API_KEY` before `make run`. The page shows these commands when credentials are missing. To send requests through a proxy such as 9router, copy `.env.example` to `.env` (gitignored) and fill it in; `make run` and `make dev` load it.
+| `make gate` | The full check every change must pass: backend format, lint (ruff), typecheck (pyright) and tests (pytest), frontend typecheck (svelte-check), lint (eslint) and build, then Playwright against the built page served by the fake-backed server on a free port. CI runs it on every push and pull request. |
 
 The fake Writer streams a canned Article. Video id `writeRefuse` makes it refuse partway and `writeFailed` makes it fail partway, `writeNoWifi` loses the network partway, ids starting with `flaky` fail partway only the first time, ids starting with `silent` have no speech, and ids starting with `slow` stream slowly enough to cancel; `WATCHLESS_FAKE_CREDENTIALS=missing` makes the credentials missing.
 
@@ -182,6 +239,10 @@ Watchless was planned and built with Claude Code. The planning files are kept in
 | `prompts/` | The prompts used to make the design system and the UI/UX canvas in Claude Design. |
 | `design/Watchless Design System.zip` | The design system export: tokens, components, fonts and a specimen Article. |
 | `docs/human-actions.md` | Steps only a person can do, such as connecting the Anthropic API and checking the real tools on real Videos. |
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and the checks a change must pass, and [SECURITY.md](SECURITY.md) to report a vulnerability. This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).
 
 ## License
 
