@@ -77,6 +77,8 @@ FAKE_FAILURES = {
     "offline_vid": "network",
     "live_stream": "live",
 }
+# These pass the preview and fail while downloading.
+FAKE_DOWNLOAD_FAILURES = {"dl_blocked_": "blocked", "dl_offline_": "network"}
 FAKE_DURATIONS = {"long_4_hour": 4 * 3600, "exactly_3_h": 3 * 3600, BUSY_ID: 108}
 
 
@@ -99,6 +101,8 @@ class FakeVideoSource:
         for step in range(1, 6):
             time.sleep(0.05)
             progress(step / 5)
+            if step == 2 and video_id in FAKE_DOWNLOAD_FAILURES:
+                raise video_error(FAKE_DOWNLOAD_FAILURES[video_id])
         return Path(
             shutil.copy(
                 FIXTURES / "busy.mp4" if video_id == BUSY_ID else FIXTURE_VIDEO, dest_dir / "video.mp4"
@@ -115,7 +119,19 @@ def classify(message: str) -> str:
         ("region_locked", ("in your country", "geo restrict", "not made this video available")),
         ("members_only", ("members-only", "join this channel", "members only")),
         ("blocked", ("not a bot", "http error 403", "http error 429")),
-        ("network", ("unable to download", "urlopen error", "timed out", "name resolution", "offline")),
+        (
+            "network",
+            (
+                "unable to download",
+                "urlopen error",
+                "timed out",
+                "name resolution",
+                "offline",
+                "connection",
+                "incompleteread",
+                "incomplete read",
+            ),
+        ),
     ):
         if any(n in text for n in needles):
             return code
@@ -123,7 +139,7 @@ def classify(message: str) -> str:
 
 
 class RealVideoSource:
-    """yt-dlp. Metadata lands in ticket 02, the download in ticket 03."""
+    """yt-dlp."""
 
     def metadata(self, video_id: str) -> Metadata:
         import yt_dlp
@@ -153,4 +169,38 @@ class RealVideoSource:
         )
 
     def download(self, video_id: str, dest_dir: Path, progress: Progress) -> Path:
-        raise NotImplementedError("The yt-dlp download is not built yet")
+        import yt_dlp
+        from yt_dlp.utils import DownloadError
+
+        finished = [0]
+
+        def hook(d: dict[str, Any]) -> None:
+            if d.get("status") == "finished":
+                finished[0] += 1
+                return
+            total = d.get("total_bytes") or d.get("total_bytes_estimate")
+            if d.get("status") == "downloading" and total:
+                # Separate video and audio files each take an equal share; the merge is not counted.
+                files = len(d.get("info_dict", {}).get("requested_formats") or []) or 1
+                done = min(d.get("downloaded_bytes") or 0, total) / total
+                progress(min(0.99, (finished[0] + done) / files))
+
+        params: Any = {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "noprogress": True,
+            "format": "bv*[height<=720]+ba/b[height<=720]/b",
+            "merge_output_format": "mp4",
+            "outtmpl": str(dest_dir / "video.%(ext)s"),
+            "progress_hooks": [hook],
+            "retries": 3,
+        }
+        try:
+            with yt_dlp.YoutubeDL(params) as ydl:
+                ydl.download([f"https://www.youtube.com/watch?v={video_id}"])
+        except DownloadError as exc:
+            raise video_error(classify(str(exc))) from exc
+        except OSError as exc:  # a dropped connection can surface as a raw socket error
+            raise video_error("network") from exc
+        return next(dest_dir.glob("video.mp4"), None) or next(dest_dir.glob("video.*"))
