@@ -125,6 +125,13 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
             raise WatchlessError("not_found", "No such Frame", 404)
         return FileResponse(file, media_type="image/jpeg")
 
+    if adapters == "fake":
+
+        @app.post("/api/test/reset", status_code=204)
+        async def reset() -> None:
+            """Only with the fake adapters: a clean server for each E2E test."""
+            await runner.reset()
+
     if static and static.is_dir():
         app.mount("/", StaticFiles(directory=static, html=True), name="page")
     return app

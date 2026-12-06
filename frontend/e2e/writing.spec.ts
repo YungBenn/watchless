@@ -1,7 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, noKeysURL, test } from './fixtures';
 
-// The second fake-backed server, started without Anthropic credentials (see playwright.config.ts).
-const noKeys = `http://127.0.0.1:${Number(process.env.WATCHLESS_E2E_PORT) + 1}`;
 const setupTitle = 'Connect Claude to write the article';
 
 test('with credentials, the setup commands stay hidden', async ({ page }) => {
@@ -13,8 +11,8 @@ test('with credentials, the setup commands stay hidden', async ({ page }) => {
 });
 
 test('missing credentials show the setup command before starting', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: noKeys });
-  await page.goto(noKeys);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: noKeysURL });
+  await page.goto(noKeysURL);
   const setup = page.getByRole('alert').filter({ hasText: setupTitle });
   await expect(setup.getByRole('heading', { name: setupTitle })).toBeVisible();
   await expect(setup.locator('code')).toHaveText(['ant auth login', 'export ANTHROPIC_API_KEY=sk-ant-…']);
@@ -30,7 +28,7 @@ test('missing credentials show the setup command before starting', async ({ page
 });
 
 test('missing credentials stop the write Stage with the setup command', async ({ page }) => {
-  await page.goto(noKeys);
+  await page.goto(noKeysURL);
   await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await page.getByRole('button', { name: 'Read it' }).click();
   await expect(page.getByRole('heading', { name: "Couldn't finish" })).toBeVisible();

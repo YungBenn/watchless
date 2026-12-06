@@ -1,9 +1,25 @@
 import { cancelJob, getCurrentJob, startJob, type Frame, type JobError, type JobSnapshot, type Stage, type StartJob } from './api';
 
+const VERB: Record<Stage['name'], string> = {
+  download: 'Downloading',
+  transcribe: 'Transcribing',
+  frames: 'Analyzing screens',
+  write: 'Writing',
+};
+
 /** The current Job, kept live from the server's event stream. */
 class JobStore {
   current = $state<JobSnapshot | null>(null);
   #source: EventSource | null = null;
+
+  /** What a running Job is doing now, e.g. "Transcribing 42%"; null when no Job runs. */
+  get status() {
+    if (this.current?.status !== 'running') return null;
+    const stage = this.current.stages.find((s) => s.status === 'running');
+    if (!stage) return null;
+    const pct = Math.round(stage.progress * 100);
+    return { text: pct > 0 ? `${VERB[stage.name]} ${pct}%` : VERB[stage.name], pct };
+  }
 
   async load() {
     this.current = await getCurrentJob();
@@ -43,6 +59,7 @@ class JobStore {
     on<{ stage: Stage['name']; progress: number }>('progress', (e) => {
       this.#stage(e.stage).progress = e.progress;
     });
+    on<{ language: string }>('language', (e) => (this.current!.language = e.language));
     on<Frame[]>('frames', (frames) => (this.current!.frames = frames));
     on<{ text: string }>('article', (e) => (this.current!.article += e.text));
     on('done', () => {

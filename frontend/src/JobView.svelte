@@ -1,8 +1,7 @@
 <script lang="ts">
   import { ApiError, type JobSnapshot, type StageName, type StageStatus } from './lib/api';
   import { job as jobs } from './lib/job.svelte';
-  import { inlineFrames, renderArticle } from './lib/article';
-  import Lightbox from './Lightbox.svelte';
+  import Reading from './Reading.svelte';
   import Icon, { type IconName } from './Icon.svelte';
 
   let { job }: { job: JobSnapshot } = $props();
@@ -22,14 +21,6 @@
 
   const pct = (p: number) => Math.round(p * 100);
   let overall = $derived(job.stages.reduce((sum, s) => sum + s.progress, 0) / job.stages.length);
-  let writing = $derived(job.stages.find((s) => s.name === 'write')?.status === 'running');
-  let html = $derived(renderArticle(job.article, job.videoId, job.frames, writing));
-  let inline = $derived(inlineFrames(job.article, job.frames));
-  let shown = $state<number | null>(null);
-  function openFrame(e: MouseEvent) {
-    const n = (e.target as Element).closest<HTMLElement>('[data-frame]')?.dataset.frame;
-    if (n) shown = inline.findIndex((f) => f.index === Number(n));
-  }
   const TITLES: Record<JobSnapshot['status'], string> = {
     running: 'Turning the video into an article',
     done: 'Article ready',
@@ -153,7 +144,5 @@
 </dialog>
 
 {#if job.article}
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
-  <article class="wl-prose" aria-busy={writing} onclick={openFrame}>{@html html}</article>
-  <Lightbox videoId={job.videoId} frames={inline} bind:shown />
+  <Reading {job} />
 {/if}

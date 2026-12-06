@@ -25,7 +25,7 @@ const server = (serverPort: string, library: string, env: Record<string, string>
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
-  workers: 1, // one fake-backed server, one active Job at a time
+  workers: 1, // one fake-backed server, reset before each test by e2e/fixtures.ts
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },

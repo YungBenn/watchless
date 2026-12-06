@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // The fake Writer streams slowly for ids starting with "slow", long enough to cancel.
 const VIDEO = 'slow_cycle1';
@@ -11,7 +11,7 @@ test('one Job at a time, cancel keeps finished Stages, then Resume and Regenerat
   await page.goto('/');
   const input = page.getByLabel('YouTube link');
   const side = page.getByRole('complementary', { name: 'Library' });
-  const item = side.locator('.side__row').first(); // the newest entry: this Video
+  const item = side.locator('.side__row'); // the Library starts empty: this Video is its only entry
 
   await input.fill(`https://youtu.be/${VIDEO}`);
   await page.getByRole('button', { name: 'Read it' }).click();
@@ -76,7 +76,4 @@ test('one Job at a time, cancel keeps finished Stages, then Resume and Regenerat
   await item.locator('.wl-lib-item').click();
   await expect(page.locator('article.wl-prose h1')).toHaveText('How scene changes become Frames');
   await expect(page.locator('article.wl-prose')).toContainText("Don't watch it. Read it.");
-
-  await item.getByRole('button', { name: /^Delete / }).click();
-  await page.getByRole('dialog', { name: 'Delete this entry?' }).getByRole('button', { name: 'Delete' }).click();
 });

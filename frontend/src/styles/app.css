@@ -312,3 +312,52 @@ button.wl-figure__frame:focus-visible { outline: 2px solid var(--color-accent); 
   justify-content: flex-start;
   margin-top: 0;
 }
+
+/* Reading view */
+.reading { position: relative; display: flex; flex-direction: column; gap: var(--space-8); }
+.reading__head { grid-template-columns: 1fr auto; max-width: none; align-items: center; }
+.reading__head .wl-vh__eyebrow { margin-bottom: var(--space-3); }
+.reading__head .wl-vh__actions { margin-top: 0; }
+@media (max-width: 640px) { .reading__head { grid-template-columns: 1fr; } }
+.reading__progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: calc(var(--z-sticky) + 1); }
+.reading__progress div { height: 100%; background: var(--color-accent); }
+/* The table of contents sits beside the column, and is hidden when there is no room for it. */
+.reading__toc { display: none; }
+@media (min-width: 1240px) {
+  .reading__toc { display: block; position: absolute; top: 0; bottom: 0; left: calc(100% + var(--space-6)); width: 200px; }
+  .reading__toc .wl-toc { position: sticky; top: calc(var(--layout-header) + var(--space-6)); width: 200px; }
+}
+
+/* Visually hidden, still announced by screen readers. */
+.wl-vh-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The running Job's live status, shown in the sidebar from any view. */
+.side__live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* Jump to latest, while streaming and scrolled away from the end. */
+.reading__jump {
+  position: fixed;
+  bottom: var(--space-6);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-sticky);
+}

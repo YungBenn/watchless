@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('the Library lists, searches, opens and deletes entries', async ({ page }) => {
   await page.goto('/');

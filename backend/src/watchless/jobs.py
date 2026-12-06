@@ -1,6 +1,7 @@
 """Job runner: owns the single active Job and tells every subscriber what happens."""
 
 import asyncio
+import shutil
 import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import closing
@@ -32,6 +33,7 @@ class Job:
     stages: dict[str, Stage] = field(default_factory=lambda: {n: Stage(n) for n in STAGES})
     frames: list[Frame] = field(default_factory=list[Frame])
     no_speech: bool = False
+    language: str | None = None
     article: str = ""
     error: dict[str, str] | None = None
     stop: threading.Event = field(default_factory=threading.Event)
@@ -45,6 +47,7 @@ class Job:
             "stages": [vars(s) for s in self.stages.values()],
             "frames": [asdict(f) for f in self.frames],
             "noSpeech": self.no_speech,
+            "language": self.language,
             "article": self.article,
             "error": self.error,
         }
@@ -99,6 +102,14 @@ class JobRunner:
         job.stop.set()
         await asyncio.shield(task)
         return job
+
+    async def reset(self) -> None:
+        """For tests: lets a running Job finish, then forgets it and empties the Library."""
+        if self._task:
+            await self._task
+        self.job = self._task = None
+        shutil.rmtree(self.library.root, ignore_errors=True)
+        self.library.root.mkdir(parents=True)
 
     async def events(self, job: Job) -> AsyncIterator[Event]:
         """A snapshot first, so a reconnect catches up, then live events until the Job ends."""
@@ -186,6 +197,9 @@ class JobRunner:
                     raise result
             transcript = cast(Transcript | None, results[0])
             found = cast(list[Frame], results[1])
+            if transcript:
+                job.language = transcript.language
+                self._emit(job, "language", {"language": job.language})
             if transcript is None:
                 job.no_speech = True
                 self._emit(job, "no_speech", {})
