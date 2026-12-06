@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-- [ ] `GET /api/library?q=` lists entries newest first, filtered by title or channel
-- [ ] `GET /api/library/{videoId}` returns metadata, Article, Frame list and flags
-- [ ] `DELETE /api/library/{videoId}` deletes an entry after a confirmation dialog in the page
-- [ ] Opening a complete entry shows its Article without running a Job
-- [ ] The preview shows "Open article" for a Video already in the Library
-- [ ] Covered through the API and Playwright
+- [x] `GET /api/library?q=` lists entries newest first, filtered by title or channel
+- [x] `GET /api/library/{videoId}` returns metadata, Article, Frame list and flags
+- [x] `DELETE /api/library/{videoId}` deletes an entry after a confirmation dialog in the page
+- [x] Opening a complete entry shows its Article without running a Job
+- [x] The preview shows "Open article" for a Video already in the Library
+- [x] Covered through the API and Playwright
