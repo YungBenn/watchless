@@ -96,3 +96,88 @@
     line-height: 44px;
   }
 }
+
+/* Missing Anthropic credentials: a left-aligned card with copyable commands (UI/UX canvas, Errors). */
+.setup {
+  align-items: flex-start;
+  text-align: left;
+  gap: 14px;
+  padding: 28px;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-raised);
+  border: var(--border-hairline) solid var(--color-border);
+}
+
+.setup__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-info-subtle);
+  color: var(--color-info);
+}
+
+.setup__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setup__title {
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.setup__body {
+  font-size: 14px;
+  line-height: 21px;
+  max-width: 52ch;
+}
+
+.setup__commands {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.setup__caption {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-subtle);
+}
+
+.setup__caption--more {
+  margin-top: 6px;
+}
+
+.setup__cmd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-code-bg);
+  border: var(--border-hairline) solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.setup__cmd code {
+  font: inherit;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setup__prompt {
+  color: var(--color-text-subtle);
+}
+
+.setup__actions {
+  justify-content: flex-start;
+  margin-top: 0;
+}

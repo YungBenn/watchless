@@ -58,3 +58,5 @@ export const startJob = (url: string) =>
   });
 
 export const getCurrentJob = () => request<JobSnapshot | null>('/api/jobs/current');
+
+export const getHealth = () => request<{ anthropicCredentials: boolean }>('/api/health');
