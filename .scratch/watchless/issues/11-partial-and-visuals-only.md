@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-- [ ] A refusal or failure partway leaves a readable Partial Article with a cut-off banner and Regenerate
-- [ ] Regenerate rewrites the whole Article, never continues the partial one
-- [ ] No speech makes the Job write a Visuals-only Article without pausing, with a banner
-- [ ] The network-offline state shows a plain explanation and next step
-- [ ] Every error state shows what happened and what to do next
-- [ ] Covered through the API and Playwright with the fake Writer and Transcriber
+- [x] A refusal or failure partway leaves a readable Partial Article with a cut-off banner and Regenerate
+- [x] Regenerate rewrites the whole Article, never continues the partial one
+- [x] No speech makes the Job write a Visuals-only Article without pausing, with a banner
+- [x] The network-offline state shows a plain explanation and next step
+- [x] Every error state shows what happened and what to do next
+- [x] Covered through the API and Playwright with the fake Writer and Transcriber
