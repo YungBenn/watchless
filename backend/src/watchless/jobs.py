@@ -2,18 +2,18 @@
 
 import asyncio
 import shutil
+import threading
 from collections.abc import AsyncIterator, Callable
+from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from watchless.adapters import Adapters
 from watchless.errors import WatchlessError
 from watchless.frames import Frame, extract_frames
-from watchless.library import Library
-from watchless.video_source import Metadata
-
-STAGES = ("download", "transcribe", "frames", "write")
+from watchless.library import STAGES, Library
+from watchless.transcriber import Transcript
 
 Event = tuple[str, Any]
 
@@ -28,14 +28,15 @@ class Stage:
 @dataclass
 class Job:
     video_id: str
-    kind: str = "new"
-    status: str = "running"  # running, done, failed
+    kind: str = "new"  # new, resume, regenerate
+    status: str = "running"  # running, done, failed, cancelled
     stages: dict[str, Stage] = field(default_factory=lambda: {n: Stage(n) for n in STAGES})
     frames: list[Frame] = field(default_factory=list[Frame])
     no_speech: bool = False
     language: str | None = None
     article: str = ""
     error: dict[str, str] | None = None
+    stop: threading.Event = field(default_factory=threading.Event)
     subscribers: list[asyncio.Queue[Event]] = field(default_factory=list[asyncio.Queue[Event]])
 
     def snapshot(self) -> dict[str, Any]:
@@ -52,6 +53,10 @@ class Job:
         }
 
 
+class Cancelled(Exception):
+    """Raised inside a Stage's worker thread once its Job is cancelled."""
+
+
 class JobRunner:
     """Holds no persistent state: the latest Job stays readable until the next one starts."""
 
@@ -61,11 +66,41 @@ class JobRunner:
         self.job: Job | None = None
         self._task: asyncio.Task[None] | None = None
 
-    def start(self, video_id: str) -> Job:
-        if self.job and self.job.status == "running":
+    @property
+    def running(self) -> Job | None:
+        return self.job if self.job and self.job.status == "running" else None
+
+    def start(self, video_id: str, kind: str = "new") -> Job:
+        """kind is new, resume (an incomplete entry) or regenerate (a partial or complete entry)."""
+        if self.running:
             raise WatchlessError("busy", "A video is already processing", 409)
-        self.job = job = Job(video_id)
+        entry = self.library.summary(video_id)
+        if entry is None and kind != "new":
+            raise WatchlessError("not_found", "That video isn't in the Library", 404)
+        state = entry and entry["state"]
+        if kind == "new" and state:
+            raise WatchlessError("in_library", "This video is already in the Library", 409)
+        if kind == "resume" and state != "incomplete":
+            raise WatchlessError(
+                "not_incomplete", "This video already has an Article. Regenerate it instead.", 409
+            )
+        if kind == "regenerate" and state == "incomplete":
+            raise WatchlessError("incomplete", "This video has no Article yet. Resume it instead.", 409)
+
+        skip = set(STAGES[:3]) if kind == "regenerate" else self.library.finished(video_id)
+        self.job = job = Job(video_id, kind)
+        for name in skip & set(STAGES[:3]):
+            job.stages[name] = Stage(name, "done", 1.0)
         self._task = asyncio.create_task(self._run(job))
+        return job
+
+    async def cancel(self) -> Job:
+        """Stops the active Job at its next progress report, and returns once it has stopped."""
+        job, task = self.running, self._task
+        if job is None or task is None:
+            raise WatchlessError("no_job", "No video is processing", 404)
+        job.stop.set()
+        await asyncio.shield(task)
         return job
 
     async def reset(self) -> None:
@@ -85,7 +120,7 @@ class JobRunner:
             while job.status == "running" or not queue.empty():
                 event = await queue.get()
                 yield event
-                if event[0] in ("done", "error"):
+                if event[0] in ("done", "error", "cancelled"):
                     return
         finally:
             job.subscribers.remove(queue)
@@ -93,70 +128,103 @@ class JobRunner:
     async def _run(self, job: Job) -> None:
         a, lib, vid = self.adapters, self.library, job.video_id
         loop = asyncio.get_running_loop()
-        current: list[str] = []
+        failed: list[str] = []
+
+        def check() -> None:
+            if job.stop.is_set():
+                raise Cancelled
 
         def reporter(stage: str) -> Callable[[float], None]:
-            """A progress callback that is safe to call from a worker thread."""
+            """A progress callback, safe to call from a worker thread, that stops a cancelled Job."""
 
             def report(progress: float) -> None:
+                check()
                 loop.call_soon_threadsafe(self._progress, job, stage, progress)
 
             return report
 
-        async def run_stage[T](stage: str, work: Callable[[], T]) -> T:
-            current.append(stage)
+        async def run_stage[T](stage: str, work: Callable[[], T], load: Callable[[], T]) -> T:
+            """Runs the Stage, or loads its output when an earlier Job finished it."""
+            if job.stages[stage].status == "done":
+                return load()
             self._stage(job, stage, "running")
-            result = await asyncio.to_thread(work)
+            try:
+                # The work saves its output, so it is on disk the moment the Stage is done.
+                result = await asyncio.to_thread(work)
+            except BaseException:
+                failed.append(stage)
+                raise
             self._progress(job, stage, 1.0)
             self._stage(job, stage, "done")
-            current.remove(stage)
             return result
 
-        try:
+        def download() -> Path:
+            lib.save_meta(a.video_source.metadata(vid))
+            downloaded = a.video_source.download(vid, lib.download_dir(vid), reporter("download"))
+            return lib.keep_video(vid, downloaded)
 
-            def download() -> tuple[Metadata, Path]:
-                meta = a.video_source.metadata(vid)
-                lib.save_meta(meta)
-                return meta, a.video_source.download(vid, lib.entry(vid), reporter("download"))
+        def transcribe() -> Transcript | None:
+            transcript = a.transcriber.transcribe(video, reporter("transcribe"))
+            lib.save_transcript(vid, transcript)
+            return transcript
 
-            meta, video = await run_stage("download", download)
-            transcript, frames = await asyncio.gather(
-                run_stage("transcribe", lambda: a.transcriber.transcribe(video, reporter("transcribe"))),
-                run_stage(
-                    "frames",
-                    lambda: extract_frames(video, lib.frames_dir(vid), meta.duration, reporter("frames")),
-                ),
+        def frames() -> list[Frame]:
+            found = extract_frames(video, lib.frames_dir(vid), meta.duration, reporter("frames"))
+            lib.save_frames(vid, found)
+            return found
+
+        def write() -> None:
+            stream = a.writer.write(
+                meta, transcript, found, lib.frames_dir(vid), visuals_only=transcript is None
             )
+            with closing(stream):
+                for chunk in stream:
+                    check()
+                    if chunk:
+                        loop.call_soon_threadsafe(self._article, job, chunk)
+
+        try:
+            video = await run_stage("download", download, lambda: lib.video(vid) or Path())
+            meta = lib.load_meta(vid)
+            # Both run to the end even when one fails, so no worker thread outlives its Job.
+            results = await asyncio.gather(
+                run_stage("transcribe", transcribe, lambda: lib.load_transcript(vid)),
+                run_stage("frames", frames, lambda: lib.load_frames(vid)),
+                return_exceptions=True,
+            )
+            for result in results:
+                if isinstance(result, BaseException):
+                    raise result
+            transcript = cast(Transcript | None, results[0])
+            found = cast(list[Frame], results[1])
             if transcript:
                 job.language = transcript.language
                 self._emit(job, "language", {"language": job.language})
             if transcript is None:
                 job.no_speech = True
                 self._emit(job, "no_speech", {})
-            lib.save_transcript(vid, transcript)
-            lib.save_frames(vid, frames)
-            job.frames = frames
-            self._emit(job, "frames", [asdict(f) for f in frames])
+            job.frames = found
+            self._emit(job, "frames", [asdict(f) for f in found])
             lib.delete_video(vid)
-
-            def write() -> None:
-                stream = a.writer.write(
-                    meta, transcript, frames, lib.frames_dir(vid), visuals_only=transcript is None
-                )
-                for chunk in stream:
-                    loop.call_soon_threadsafe(self._article, job, chunk)
-
-            await run_stage("write", write)
+            await run_stage("write", write, lambda: None)
+            # The old Article is replaced in one step, and only once the new one is whole.
             lib.save_article(vid, job.article)
+        except asyncio.CancelledError:
+            job.stop.set()  # the server is stopping: the worker threads stop with it
+            raise
         except Exception as exc:
+            cancelled = job.stop.is_set()
+            for name in failed:
+                job.stages[name].status = "waiting" if cancelled else "failed"
+            if cancelled:
+                job.status = "cancelled"
+                self._emit(job, "cancelled", {"videoId": vid})
+                return
             code, message = (
                 (exc.code, exc.message) if isinstance(exc, WatchlessError) else ("failed", str(exc))
             )
-            stage = current[0] if current else "download"
-            for name in current:
-                job.stages[name].status = "failed"
             job.status = "failed"
-            job.error = {"stage": stage, "code": code, "message": message}
+            job.error = {"stage": failed[0] if failed else "download", "code": code, "message": message}
             self._emit(job, "error", job.error)
             return
         job.status = "done"

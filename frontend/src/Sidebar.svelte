@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { EntryState, LibraryEntry } from './lib/api';
+  import { STAGE_LABELS, type EntryState, type LibraryEntry } from './lib/api';
   import { job } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
   import { ui } from './lib/ui.svelte';
@@ -75,22 +75,27 @@
             <span class="wl-lib-item__title">{entry.title}</span>
             <span class="wl-lib-item__meta">
               <span class="wl-lib-item__channel">{entry.channel}</span>
-              <span class="wl-badge wl-badge--{badge.tone}" class:wl-badge--live={entry.active}>
+              <span
+                class="wl-badge wl-badge--{badge.tone}"
+                class:wl-badge--live={entry.active}
+                title={!entry.active && entry.nextStage ? `Stopped before ${STAGE_LABELS[entry.nextStage]}` : undefined}
+              >
                 {#if entry.active}<span class="wl-badge__dot"></span>{/if}{badge.label}
               </span>
             </span>
           </span>
         </button>
-        {#if !entry.active}
-          <button
-            class="wl-btn wl-btn--ghost wl-btn--icon wl-btn--sm side__delete"
-            type="button"
-            aria-label="Delete {entry.title}"
-            onclick={() => ask(entry)}
-          >
-            <Icon name="trash-2" />
-          </button>
-        {/if}
+        <!-- The entry being processed can't be deleted: cancel its Job first. -->
+        <button
+          class="wl-btn wl-btn--ghost wl-btn--icon wl-btn--sm side__delete"
+          type="button"
+          aria-label="Delete {entry.title}"
+          title={entry.active ? 'Cancel the job to delete this video' : undefined}
+          disabled={entry.active}
+          onclick={() => ask(entry)}
+        >
+          <Icon name="trash-2" />
+        </button>
       </li>
     {:else}
       <li class="side__empty">{library.q ? 'No matching videos' : 'Videos you read show up here'}</li>

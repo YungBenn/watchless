@@ -117,6 +117,23 @@ dialog.wl-dialog::backdrop {
   color: var(--color-text-muted);
 }
 
+.entry__missing p {
+  margin: 0 0 var(--space-4);
+}
+
+.entry__failure,
+.job__failure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-error);
+  font-size: 14px;
+}
+
+.job__failure {
+  margin: 0 auto 0 0;
+}
+
 .app__main {
   background: var(--color-surface);
   padding: var(--space-12) var(--layout-gutter) var(--space-20);

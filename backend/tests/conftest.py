@@ -3,7 +3,8 @@
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,9 +28,9 @@ def adapters() -> str | Adapters:
     return "fake"
 
 
-@pytest.fixture
-def server(tmp_path: Path, adapters: str | Adapters) -> Iterator[Server]:
-    library = tmp_path / "library"
+@contextmanager
+def serve(library: Path, adapters: str | Adapters = "fake") -> Generator[Server]:
+    """The server on a free port until the block ends; leaving it is a server stop."""
     app = create_app(library=library, adapters=adapters)
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
@@ -39,10 +40,18 @@ def server(tmp_path: Path, adapters: str | Adapters) -> Iterator[Server]:
     thread.start()
     while not uv.started:
         time.sleep(0.01)
-    yield Server(url=f"http://127.0.0.1:{port}", library=library)
-    uv.should_exit = True
-    thread.join(5)
-    sock.close()
+    try:
+        yield Server(url=f"http://127.0.0.1:{port}", library=library)
+    finally:
+        uv.should_exit = True
+        thread.join(5)
+        sock.close()
+
+
+@pytest.fixture
+def server(tmp_path: Path, adapters: str | Adapters) -> Iterator[Server]:
+    with serve(tmp_path / "library", adapters) as running:
+        yield running
 
 
 @pytest.fixture

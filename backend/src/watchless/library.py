@@ -7,8 +7,10 @@ from pathlib import Path
 from typing import Any
 
 from watchless.frames import Frame
-from watchless.transcriber import Transcript
-from watchless.video_source import Metadata
+from watchless.transcriber import Segment, Transcript
+from watchless.video_source import Chapter, Metadata
+
+STAGES = ("download", "transcribe", "frames", "write")
 
 
 class Library:
@@ -22,6 +24,55 @@ class Library:
 
     def frames_dir(self, video_id: str) -> Path:
         return self.entry(video_id) / "frames"
+
+    def download_dir(self, video_id: str) -> Path:
+        """An empty folder to download into: whatever an earlier, stopped download left is dropped."""
+        folder = self.entry(video_id) / "download"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir()
+        return folder
+
+    def keep_video(self, video_id: str, downloaded: Path) -> Path:
+        """Moves a finished download into the entry: only a whole video is ever kept there."""
+        video = downloaded.replace(self.entry(video_id) / f"video{downloaded.suffix}")
+        shutil.rmtree(self.entry(video_id) / "download", ignore_errors=True)
+        return video
+
+    def video(self, video_id: str) -> Path | None:
+        return next((self.root / video_id).glob("video.*"), None)
+
+    def finished(self, video_id: str) -> set[str]:
+        """The Stages whose output is on disk."""
+        folder = self.root / video_id
+        done = {
+            s
+            for s, f in (
+                ("transcribe", "transcript.json"),
+                ("frames", "frames.json"),
+                ("write", "article.md"),
+            )
+            if (folder / f).is_file()
+        }
+        if self.video(video_id) or {"transcribe", "frames"} <= done:
+            done.add("download")
+        return done
+
+    def load_meta(self, video_id: str) -> Metadata:
+        data: dict[str, Any] = json.loads((self.root / video_id / "meta.json").read_text(encoding="utf-8"))
+        meta = Metadata(**data)
+        meta.chapters = [Chapter(**c) for c in data["chapters"]]
+        return meta
+
+    def load_transcript(self, video_id: str) -> Transcript | None:
+        """None when the Video has no speech."""
+        data = json.loads((self.root / video_id / "transcript.json").read_text(encoding="utf-8"))
+        segments = [Segment(**s) for s in data["segments"]]
+        return Transcript(data["language"], segments) if segments else None
+
+    def load_frames(self, video_id: str) -> list[Frame]:
+        return [
+            Frame(**f) for f in json.loads((self.root / video_id / "frames.json").read_text(encoding="utf-8"))
+        ]
 
     def save_meta(self, meta: Metadata) -> None:
         self._write(meta.id, "meta.json", json.dumps(asdict(meta), indent=2))
@@ -42,7 +93,9 @@ class Library:
         if not meta_file.is_file():
             return None
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
-        state = "complete" if (self.root / video_id / "article.md").is_file() else "incomplete"
+        done = self.finished(video_id)
+        # ponytail: no Partial Article marker exists yet, ticket 11 sets it.
+        state = "complete" if "write" in done else "incomplete"
         return {
             "videoId": video_id,
             "title": meta["title"],
@@ -50,6 +103,7 @@ class Library:
             "duration": meta["duration"],
             "thumbnail": meta["thumbnail"],
             "state": state,
+            "nextStage": next((s for s in STAGES if s not in done), None),
             "_added": meta_file.stat().st_mtime_ns,
         }
 
@@ -74,8 +128,7 @@ class Library:
             **entry,
             "article": article.read_text(encoding="utf-8") if article.is_file() else "",
             "frames": json.loads(frames.read_text(encoding="utf-8")) if frames.is_file() else [],
-            # ponytail: no Partial Article marker exists yet, ticket 11 sets it.
-            "partial": False,
+            "partial": entry["state"] == "partial",
             "visualsOnly": transcript.is_file()
             and not json.loads(transcript.read_text(encoding="utf-8"))["segments"],
         }

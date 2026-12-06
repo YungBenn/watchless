@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { JobSnapshot, StageName, StageStatus } from './lib/api';
+  import { ApiError, type JobSnapshot, type StageName, type StageStatus } from './lib/api';
+  import { job as jobs } from './lib/job.svelte';
   import Reading from './Reading.svelte';
   import Icon, { type IconName } from './Icon.svelte';
 
@@ -20,9 +21,37 @@
 
   const pct = (p: number) => Math.round(p * 100);
   let overall = $derived(job.stages.reduce((sum, s) => sum + s.progress, 0) / job.stages.length);
-  let title = $derived(
-    job.status === 'done' ? 'Article ready' : job.status === 'failed' ? "Couldn't finish" : 'Turning the video into an article',
-  );
+  const TITLES: Record<JobSnapshot['status'], string> = {
+    running: 'Turning the video into an article',
+    done: 'Article ready',
+    failed: "Couldn't finish",
+    cancelled: 'Cancelled',
+  };
+  let title = $derived(TITLES[job.status]);
+
+  // Cancel asks first, so a misclick never stops a good Job.
+  let dialog = $state<HTMLDialogElement>();
+  let failure = $state('');
+  let stopping = $state(false);
+  async function cancel() {
+    stopping = true;
+    try {
+      await jobs.cancel();
+      dialog?.close();
+    } catch (e) {
+      failure = e instanceof ApiError ? e.message : 'Could not cancel the job.';
+    } finally {
+      stopping = false;
+    }
+  }
+  async function again() {
+    failure = '';
+    try {
+      await jobs.start({ videoId: job.videoId, action: job.kind === 'regenerate' ? 'regenerate' : 'resume' });
+    } catch (e) {
+      failure = e instanceof ApiError ? e.message : 'Could not start the job.';
+    }
+  }
 </script>
 
 <section class="wl-pipe" aria-labelledby="pipe-title">
@@ -78,7 +107,41 @@
       </li>
     {/each}
   </ol>
+  {#if job.status === 'running' || job.status === 'cancelled'}
+    <div class="wl-pipe__foot">
+      {#if failure && !dialog?.open}<p class="job__failure" role="alert">{failure}</p>{/if}
+      {#if job.status === 'running'}
+        <button class="wl-btn wl-btn--ghost wl-btn--sm" type="button" onclick={() => ((failure = ''), dialog?.showModal())}>
+          Cancel
+        </button>
+      {:else}
+        <button class="wl-btn wl-btn--secondary wl-btn--sm" type="button" onclick={again}>
+          <Icon name="rotate-ccw" class="wl-icon--sm" />
+          {job.kind === 'regenerate' ? 'Regenerate' : 'Resume'}
+        </button>
+      {/if}
+    </div>
+  {/if}
 </section>
+
+<dialog class="wl-dialog" bind:this={dialog} aria-labelledby="cancel-title">
+  <div class="wl-dialog__icon"><Icon name="circle-alert" /></div>
+  <h2 class="wl-dialog__title" id="cancel-title">Cancel this job?</h2>
+  <p class="wl-dialog__body">
+    {#if job.kind === 'regenerate'}
+      The new Article stops here. The old Article stays as it is.
+    {:else}
+      Processing stops here. The Stages that finished are kept, so Resume picks up where it stopped.
+    {/if}
+  </p>
+  {#if failure}<p class="wl-dialog__body" role="alert">{failure}</p>{/if}
+  <div class="wl-dialog__actions">
+    <button class="wl-btn wl-btn--secondary" type="button" onclick={() => dialog?.close()}>Keep going</button>
+    <button class="wl-btn wl-btn--destructive" type="button" disabled={stopping} aria-busy={stopping} onclick={cancel}>
+      Cancel job
+    </button>
+  </div>
+</dialog>
 
 {#if job.article}
   <Reading {job} />

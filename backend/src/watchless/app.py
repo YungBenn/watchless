@@ -4,7 +4,7 @@ import asyncio
 import re
 from collections.abc import AsyncIterable
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -21,7 +21,11 @@ from watchless.video_ref import parse_video_id
 
 
 class StartJob(BaseModel):
-    url: str
+    """{url} for a new Video, or {videoId, action} for a Library entry."""
+
+    url: str | None = None
+    videoId: str | None = None
+    action: Literal["resume", "regenerate"] | None = None
 
 
 def create_app(library: Path, adapters: str | Adapters, static: Path | None = None) -> FastAPI:
@@ -55,14 +59,18 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
             "duration": meta.duration,
             "thumbnail": meta.thumbnail,
             "estimate": long_video_estimate(meta.duration),
-            "library": {"state": entry["state"]} if (entry := store.summary(video_id)) else None,
+            "library": (
+                {"state": entry["state"], "nextStage": entry["nextStage"]}
+                if (entry := store.summary(video_id))
+                else None
+            ),
         }
 
     def valid_id(video_id: str) -> bool:
         return parse_video_id(f"youtu.be/{video_id}") == video_id
 
     def active(video_id: str) -> bool:
-        return runner.job is not None and runner.job.status == "running" and runner.job.video_id == video_id
+        return runner.running is not None and runner.running.video_id == video_id
 
     @app.get("/api/library")
     async def list_library(q: str = "") -> list[dict[str, Any]]:
@@ -86,10 +94,18 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
 
     @app.post("/api/jobs", status_code=202)
     async def start_job(body: StartJob) -> dict[str, Any]:
-        video_id = parse_video_id(body.url)
+        if body.action:
+            if not (body.videoId and valid_id(body.videoId)):
+                raise WatchlessError("not_found", "That video isn't in the Library", 404)
+            return runner.start(body.videoId, body.action).snapshot()
+        video_id = parse_video_id(body.url or "")
         if video_id is None:
             raise WatchlessError("invalid_url", "That isn't a YouTube link", 422)
         return runner.start(video_id).snapshot()
+
+    @app.delete("/api/jobs/current")
+    async def cancel_job() -> dict[str, Any]:
+        return (await runner.cancel()).snapshot()
 
     @app.get("/api/jobs/current")
     async def get_current_job() -> dict[str, Any] | None:

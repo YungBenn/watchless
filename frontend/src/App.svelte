@@ -40,6 +40,7 @@
     if (!cur) return;
     if (cur.status === 'done') announcement = 'Article ready';
     else if (cur.status === 'failed') announcement = cur.error?.message ?? "Couldn't finish";
+    else if (cur.status === 'cancelled') announcement = 'Cancelled';
     else if (job.status) announcement = job.status.text.replace(/\d+%/, `${Math.floor(job.status.pct / 10) * 10}%`);
   });
 
