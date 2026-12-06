@@ -86,6 +86,7 @@
       inputmode="url"
       autocomplete="off"
       spellcheck="false"
+      id="url-input"
       aria-label="YouTube link"
       aria-invalid={error ? 'true' : undefined}
       aria-describedby="url-help"

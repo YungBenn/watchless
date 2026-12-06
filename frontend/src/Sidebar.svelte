@@ -2,6 +2,7 @@
   import type { EntryState, LibraryEntry } from './lib/api';
   import { job } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
+  import { ui } from './lib/ui.svelte';
   import Icon from './Icon.svelte';
 
   const BADGE: Record<EntryState, { label: string; tone: string }> = {
@@ -42,16 +43,17 @@
     // The video being processed is shown by its Job, not as a stored entry.
     if (entry.active) library.close();
     else library.open(entry.videoId);
+    if (!matchMedia('(min-width: 769px)').matches) ui.sidebar = false;
   }
 </script>
 
-<aside class="wl-app__side side" aria-label="Library">
+<aside class="wl-app__side side" id="library" aria-label="Library">
   <button class="wl-btn wl-btn--secondary side__new" type="button" onclick={() => library.close()}>
     <Icon name="plus" /> New video
   </button>
   <label class="side__search">
     <Icon name="search" />
-    <input type="search" aria-label="Search the Library" placeholder="Search title or channel" bind:value={library.q} />
+    <input id="library-search" type="search" aria-label="Search the Library" placeholder="Search title or channel" bind:value={library.q} />
   </label>
   <ul class="side__list">
     {#each library.entries as entry (entry.videoId)}

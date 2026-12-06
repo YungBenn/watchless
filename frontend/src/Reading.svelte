@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { JobSnapshot } from './lib/api';
   import { inlineFrames, markdownFilename, readingStats, renderArticle, tocOf } from './lib/article';
+  import { prefs } from './lib/prefs.svelte';
   import Lightbox from './Lightbox.svelte';
   import Icon from './Icon.svelte';
 
@@ -93,7 +94,7 @@
   </header>
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
-  <article class="wl-prose" aria-busy={writing} bind:this={article} onclick={openFrame}>{@html html}</article>
+  <article class="wl-prose" data-size={prefs.size} aria-busy={writing} bind:this={article} onclick={openFrame}>{@html html}</article>
 
   {#if toc.length}
     <aside class="reading__toc">
