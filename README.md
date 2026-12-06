@@ -20,3 +20,5 @@ Settings, read once when the server starts:
 - `WATCHLESS_LIBRARY` moves the Library, default `library/` in the repo.
 
 Tests run the real server with the fake adapters: `backend/tests` goes through the HTTP API and the event stream, `frontend/e2e` drives the page with Playwright. The fixture video the fakes return is `backend/src/watchless/fixtures/video.mp4`.
+
+The gate never loads the Whisper model. `cd backend && uv run pytest -m real` runs the opt-in real-model check (downloads `whisper-large-v3-turbo` on first use, needs the Apple GPU).
