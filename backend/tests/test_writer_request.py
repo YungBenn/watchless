@@ -6,7 +6,7 @@ from pathlib import Path
 from watchless.frames import Frame
 from watchless.transcriber import Segment, Transcript
 from watchless.video_source import Chapter, Metadata
-from watchless.writer import build_request
+from watchless.writer import build_request, split_language
 
 META = Metadata(
     id="dQw4w9WgXcQ",
@@ -52,6 +52,7 @@ def test_prompt_states_every_rule(tmp_path: Path) -> None:
         "Do not summarize or compress",
         'one "## " section per chapter',
         "language most of the transcript is spoken in",
+        "<!-- language: xx -->",
         "[m:ss]",
         "[h:mm:ss]",
         "[[F3]]",
@@ -80,3 +81,9 @@ def test_visuals_only_says_there_is_no_speech(tmp_path: Path) -> None:
     text = texts(request_for(tmp_path, None))
     assert "no speech" in text
     assert "Halo" not in text
+
+
+def test_the_language_line_is_split_from_the_article() -> None:
+    assert split_language("<!-- language: id -->\n# Judul\n") == ("id", "# Judul\n")
+    assert split_language("  <!--language: pt-BR-->\n# Título") == ("pt-BR", "# Título")
+    assert split_language("# No line\n") == (None, "# No line\n")

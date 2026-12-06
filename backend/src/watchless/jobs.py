@@ -15,6 +15,7 @@ from watchless.errors import WatchlessError
 from watchless.frames import Frame, extract_frames
 from watchless.library import STAGES, Library
 from watchless.transcriber import Transcript
+from watchless.writer import strip_language
 
 Event = tuple[str, Any]
 StageStatus = Literal["waiting", "running", "done", "failed"]
@@ -196,8 +197,9 @@ class JobRunner:
             return found
 
         def write() -> None:
-            stream = a.writer.write(
-                meta, transcript, found, lib.frames_dir(vid), visuals_only=transcript is None
+            stream = strip_language(
+                a.writer.write(meta, transcript, found, lib.frames_dir(vid), visuals_only=transcript is None),
+                lambda language: loop.call_soon_threadsafe(self._language, job, language),
             )
             with closing(stream):
                 for chunk in stream:
@@ -208,7 +210,7 @@ class JobRunner:
         def keep_partial() -> None:
             """Writing stopped partway: keep what was written, unless the Library holds more."""
             if "write" in failed and state != "complete" and len(job.article) > len(before):
-                lib.save_article(vid, job.article, partial=True)
+                lib.save_article(vid, job.article, job.language, partial=True)
 
         try:
             video = await run_stage("download", download, lambda: lib.video(vid) or Path())
@@ -224,9 +226,6 @@ class JobRunner:
                     raise result
             transcript = cast(Transcript | None, results[0])
             found = cast(list[Frame], results[1])
-            if transcript:
-                job.language = transcript.language
-                self._emit(job, "language", {"language": job.language})
             if transcript is None:
                 job.no_speech = True
                 self._emit(job, "no_speech", {})
@@ -235,7 +234,7 @@ class JobRunner:
             lib.delete_video(vid)
             await run_stage("write", write, lambda: None)
             # The old Article is replaced in one step, and only once the new one is whole.
-            lib.save_article(vid, job.article)
+            lib.save_article(vid, job.article, job.language)
         except asyncio.CancelledError:
             # The server is stopping, or a cancel gave up waiting (it reports the cancel itself).
             if not job.stop.is_set():
@@ -278,6 +277,13 @@ class JobRunner:
         if progress != job.stages[stage].progress:
             job.stages[stage].progress = progress
             self._emit(job, "progress", {"stage": stage, "progress": progress})
+
+    def _language(self, job: Job, language: str) -> None:
+        """The Article language, which the Writer names before it writes."""
+        if job.status != "running":
+            return
+        job.language = language
+        self._emit(job, "language", {"language": language})
 
     def _article(self, job: Job, chunk: str) -> None:
         if job.status != "running":

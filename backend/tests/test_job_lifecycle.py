@@ -114,7 +114,7 @@ def test_resume_skips_finished_stages(client: httpx.Client, server: Server) -> N
     assert events[-1] == ("done", {"videoId": SLOW})
     assert entry(client, SLOW)["state"] == "complete"
     assert entry(client, SLOW)["nextStage"] is None
-    assert (server.library / SLOW / "article.md").read_text().startswith("# ")
+    assert client.get(f"/api/library/{SLOW}").json()["article"].startswith("# ")
 
 
 def test_regenerate_runs_only_write_and_replaces_the_article_on_success(
@@ -133,7 +133,7 @@ def test_regenerate_runs_only_write_and_replaces_the_article_on_success(
     events = read_events(client)
     assert {e["stage"] for name, e in events if name == "stage"} == {"write"}
     assert events[-1][0] == "done"
-    assert article.read_text().startswith("# How scene changes become Frames")
+    assert client.get(f"/api/library/{A}").json()["article"].startswith("# How scene changes become Frames")
     assert entry(client, A)["state"] == "complete"
 
 

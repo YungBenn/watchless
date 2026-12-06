@@ -4,7 +4,8 @@ import base64
 import os
 import re
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -57,8 +58,8 @@ class Writer(Protocol):
         frames_dir: Path,
         visuals_only: bool,
     ) -> Generator[str]:
-        """Yields Article Markdown in chunks as it is written, and may yield "" while it has no text
-        yet. Fails with a typed WatchlessError."""
+        """Yields the language line (see split_language), then Article Markdown in chunks as it is
+        written, and may yield "" while it has no text yet. Fails with a typed WatchlessError."""
         ...
 
 
@@ -91,11 +92,43 @@ And it ends on paper [0:04], the third and last Frame.
 """
 
 
+# The Writer starts its reply with the Article language, chosen from the whole Transcript, as an
+# HTML comment line. It is stored the same way at the top of article.md, so text and language are
+# always saved together.
+LANGUAGE_LINE = re.compile(r"\s*<!--\s*language:\s*([A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*)\s*-->[ \t]*\n?")
+
+
+def split_language(text: str) -> tuple[str | None, str]:
+    """The language code from a leading language line, and the text after it."""
+    match = LANGUAGE_LINE.match(text)
+    return (match[1], text[match.end() :]) if match else (None, text)
+
+
+def language_line(language: str | None) -> str:
+    return f"<!-- language: {language} -->\n" if language else ""
+
+
+def strip_language(stream: Generator[str], found: Callable[[str], object]) -> Generator[str]:
+    """Passes a Writer's stream through without its language line, which goes to `found`."""
+    with closing(stream):
+        head = ""
+        for chunk in stream:
+            head += chunk
+            if "\n" in head or len(head) > 200:
+                break
+            yield ""  # nothing to show yet, but a cancelled Job can still stop here
+        language, rest = split_language(head)
+        if language:
+            found(language)
+        yield rest
+        yield from stream
+
+
 class FakeWriter:
     """Streams FAKE_ARTICLE. Video id writeRefuse refuses, writeFailed fails and writeNoWifi loses the network, all partway, and
     ids starting with "slow" take several seconds, long enough to cancel.
     ids starting with "flaky" fail partway the first time only.
-    WATCHLESS_FAKE_CREDENTIALS=missing makes the credentials missing."""
+    WATCHLESS_FAKE_CREDENTIALS=missing makes the credentials missing. The Article language is always en."""
 
     def __init__(self) -> None:
         self.flaked: set[str] = set()
@@ -113,6 +146,7 @@ class FakeWriter:
     ) -> Generator[str]:
         if not self.has_credentials():
             raise missing_credentials()
+        yield language_line("en")
         for n, chunk in enumerate(re.findall(r"\S+\s*", FAKE_ARTICLE)):
             if n == 20 and meta.id == "writeRefuse":
                 raise refused()
@@ -133,11 +167,11 @@ Rules for the article:
 
 1. Keep everything. Write a complete, section-by-section article that keeps every point, argument, example, step, number, name, quote and caveat from the video. Do not summarize or compress: someone who reads the article must learn everything someone who watched the video would. The article is as long as the content needs. Leave out only filler such as greetings, sponsor reads and requests to like or subscribe.
 2. Sections. Start with a single "# " heading for the article. If the metadata lists chapters, write one "## " section per chapter, in the same order, titled after the chapter. Without chapters, make "## " sections that follow the video's own topic changes. Use "### " headings, lists, tables, block quotes and code blocks inside sections where they make the content clearer.
-3. Language. Write the whole article, headings included, in the language most of the transcript is spoken in, even when the title or description is in another language. Keep names, code and quoted on-screen text as they are. With no transcript, use the language of the title and the text on screen.
+3. Language. Write the whole article, headings included, in the language most of the transcript is spoken in, even when the title or description is in another language. Keep names, code and quoted on-screen text as they are. With no transcript, use the language of the title and the text on screen. Start your reply with one line naming that language as <!-- language: xx -->, where xx is its ISO 639-1 code, such as <!-- language: id --> for Indonesian.
 4. Timestamps. Mark where each point is made in the video with a timestamp in square brackets: [m:ss] for times under one hour, such as [4:05], and [h:mm:ss] from one hour on, such as [1:02:09]. Put the start time on each "## " heading, as in "## Setting up the project [3:12]", and add timestamps in the text for the main points. Use only times that exist in the video.
 5. Frames. Place a Frame's marker, such as [[F3]] for Frame 3, on a line of its own right after the paragraph that discusses what the Frame shows. Use each marker at most once, keep them in time order, and never invent a number. Place every Frame that shows something useful, such as a slide, diagram, chart, code, a demo step or a product; leave out only Frames that show nothing, such as black screens, blurred transitions or near-copies of another Frame. Write out what a Frame shows that matters to the content, such as the code or numbers on a slide, because the reader may not look at every image.
 
-Write the article as an article, not as notes about a video: do not mention "the transcript" or "the Frames", and do not add a preamble or closing remarks of your own. Reply with the Markdown article only."""
+Write the article as an article, not as notes about a video: do not mention "the transcript" or "the Frames", and do not add a preamble or closing remarks of your own. Reply with the language line and then the Markdown article only."""
 
 
 def stamp(seconds: float) -> str:

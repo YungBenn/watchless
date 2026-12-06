@@ -9,6 +9,7 @@ from typing import Any
 from watchless.frames import Frame
 from watchless.transcriber import Segment, Transcript
 from watchless.video_source import Chapter, Metadata
+from watchless.writer import language_line, split_language
 
 STAGES = ("download", "transcribe", "frames", "write")
 ARTICLE = "article.md"
@@ -87,10 +88,10 @@ class Library:
     def save_frames(self, video_id: str, frames: list[Frame]) -> None:
         self._write(video_id, "frames.json", json.dumps([asdict(f) for f in frames], indent=2))
 
-    def save_article(self, video_id: str, text: str, partial: bool = False) -> None:
+    def save_article(self, video_id: str, text: str, language: str | None, partial: bool = False) -> None:
         """A Partial Article has its own file, so each save is one atomic write and a stop at any
         point leaves the entry labelled by what is on disk. A whole Article wins over a partial one."""
-        self._write(video_id, PARTIAL if partial else ARTICLE, text)
+        self._write(video_id, PARTIAL if partial else ARTICLE, language_line(language) + text)
         if not partial:
             (self.root / video_id / PARTIAL).unlink(missing_ok=True)
 
@@ -99,8 +100,12 @@ class Library:
         return next((f for f in (folder / ARTICLE, folder / PARTIAL) if f.is_file()), None)
 
     def article(self, video_id: str) -> str:
+        return self._article(video_id)[1]
+
+    def _article(self, video_id: str) -> tuple[str | None, str]:
+        """The Article language and text."""
         file = self._article_file(video_id)
-        return file.read_text(encoding="utf-8") if file else ""
+        return split_language(file.read_text(encoding="utf-8")) if file else (None, "")
 
     def describe(self, video_id: str) -> dict[str, Any] | None:
         """Metadata plus state for one entry, or None when the Library has no such entry."""
@@ -139,9 +144,11 @@ class Library:
         folder = self.root / video_id
         frames = folder / "frames.json"
         transcript = folder / "transcript.json"
+        language, article = self._article(video_id)
         return {
             **entry,
-            "article": self.article(video_id),
+            "article": article,
+            "language": language,
             "frames": json.loads(frames.read_text(encoding="utf-8")) if frames.is_file() else [],
             "partial": entry["state"] == "partial",
             "visualsOnly": transcript.is_file()

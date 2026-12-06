@@ -85,7 +85,9 @@ def test_url_becomes_article_in_library(client: httpx.Client, server: Server) ->
     assert [f["time"] for f in frames] == [0, 2, 4]
     for frame in frames:
         assert jpeg_width(entry / "frames" / frame["file"]) == 1024
-    assert (entry / "article.md").read_text() == article
+    assert (entry / "article.md").read_text() == f"<!-- language: en -->\n{article}"
+    stored = client.get(f"/api/library/{VIDEO_ID}").json()
+    assert (stored["article"], stored["language"]) == (article, "en")
     assert not list(entry.glob("video.*")), "the video file goes once Transcript and Frames exist"
 
 

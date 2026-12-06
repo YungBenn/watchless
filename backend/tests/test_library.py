@@ -76,7 +76,7 @@ def test_a_stop_while_saving_never_mislabels_the_article(
 ) -> None:
     library = Library(tmp_path)
     library.save_meta(FakeVideoSource().metadata(A))
-    library.save_article(A, "# Half", partial=True)
+    library.save_article(A, "# Half", "en", partial=True)
     assert (library.describe(A) or {})["state"] == "partial"
     assert library.article(A) == "# Half"
 
@@ -86,6 +86,6 @@ def test_a_stop_while_saving_never_mislabels_the_article(
 
     monkeypatch.setattr(Path, "unlink", stop)
     with pytest.raises(KeyboardInterrupt):
-        library.save_article(A, "# Whole")
+        library.save_article(A, "# Whole", "en")
     assert (library.describe(A) or {})["state"] == "complete"
     assert library.article(A) == "# Whole"
