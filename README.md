@@ -179,8 +179,6 @@ Watchless was planned and built with Claude Code. The planning files are kept in
 |---|---|
 | `IDEA.md` | The original idea: the problem, the decisions made and why, the tech stack, and cost estimates. |
 | `GLOSSARY.md` | The project's vocabulary (Video, Transcript, Frame, Article, Job, Stage ...), used the same way in code, docs and UI. |
-| `.scratch/watchless/spec.md` | The v1 spec: user stories, modules, the HTTP API contract and testing decisions. |
-| `.scratch/watchless/issues/` | The spec broken into 14 tickets, each with acceptance criteria and the tickets that block it. |
 | `prompts/` | The prompts used to make the design system and the UI/UX canvas in Claude Design. |
 | `design/Watchless Design System.zip` | The design system export: tokens, components, fonts and a specimen Article. |
 | `docs/human-actions.md` | Steps only a person can do, such as connecting the Anthropic API and checking the real tools on real Videos. |
