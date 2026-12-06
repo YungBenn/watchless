@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in Watchless does not work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: video
+    attributes:
+      label: YouTube link
+      description: The Video that shows the problem, if you can share it.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Stage
+      description: Where it went wrong.
+      options:
+        - Preview (before submitting)
+        - Download
+        - Transcribe
+        - Analyze screens (Frames)
+        - Write article
+        - Reading view or Library
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Server log
+      description: The output of the terminal running `make run`. Remove any API keys first.
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Mac model, macOS version, and the commit you run (`git rev-parse --short HEAD`).
+      placeholder: MacBook Air M4, macOS 26.1, 9580ff9
+    validations:
+      required: true
