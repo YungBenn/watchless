@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-- [ ] The Frame cap is max(60, 1 per minute of video), never more than 150, thinned evenly when exceeded
-- [ ] A minimum gap is kept between Frames; Frames are 1024 px wide JPEG
-- [ ] Frame images are served from the Library entry
-- [ ] `[[F<n>]]` in the Article renders as the matching Frame image, including during streaming
-- [ ] The lightbox navigates all inline Frames with left/right and closes with `Esc`
-- [ ] The cap and rendering are covered through the API and Playwright
+- [x] The Frame cap is max(60, 1 per minute of video), never more than 150, thinned evenly when exceeded
+- [x] A minimum gap is kept between Frames; Frames are 1024 px wide JPEG
+- [x] Frame images are served from the Library entry
+- [x] `[[F<n>]]` in the Article renders as the matching Frame image, including during streaming
+- [x] The lightbox navigates all inline Frames with left/right and closes with `Esc`
+- [x] The cap and rendering are covered through the API and Playwright
