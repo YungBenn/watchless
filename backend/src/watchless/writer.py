@@ -221,7 +221,7 @@ def build_request(
         "model": MODEL,
         "max_tokens": 128_000,
         "thinking": {"type": "adaptive"},
-        "output_config": {"effort": "high"},
+        "output_config": {"effort": "medium"},
         "betas": ["server-side-fallback-2026-07-01"],
         "fallbacks": "default",
         "system": SYSTEM_PROMPT,

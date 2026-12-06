@@ -40,7 +40,7 @@ def test_request_settings(tmp_path: Path) -> None:
     assert r["model"] == "claude-opus-5-5"
     assert r["max_tokens"] == 128_000
     assert r["thinking"] == {"type": "adaptive"}
-    assert r["output_config"] == {"effort": "high"}
+    assert r["output_config"] == {"effort": "medium"}
     assert r["fallbacks"] == "default"
     assert r["betas"] == ["server-side-fallback-2026-07-01"]
 

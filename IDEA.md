@@ -61,7 +61,7 @@ Paste URL
 1. **Download**: one 720p download with audio. Collect title, channel, description, chapters and duration, since chapters give the article its natural structure.
 2. **Transcribe**: `whisper-large-v3-turbo`, language auto-detected (used only as a transcription hint; Claude picks the Article language from the whole transcript), `condition_on_previous_text=False` to avoid Whisper's repetition loops on music or silence. Only one transcription runs at a time (it uses the whole GPU).
 3. **Frames**: ffmpeg scene-change detection with hardware decoding, scaled to 1024 px wide JPEG, a minimum gap between Frames, and a cap of 60 Frames or 1 per minute of video, whichever is larger, never more than 150 (evenly thinned if there are more) to control cost.
-4. **Write**: Claude Opus 5.5, streaming, adaptive thinking, effort `high`, large output budget (up to 128K tokens) so long videos are never cut off. Server-side refusal fallback enabled. The prompt asks for a complete, section-by-section article that keeps every point, example, number and name, with no compressing.
+4. **Write**: Claude Opus 5.5, streaming, adaptive thinking, effort `medium`, large output budget (up to 128K tokens) so long videos are never cut off. Server-side refusal fallback enabled. The prompt asks for a complete, section-by-section article that keeps every point, example, number and name, with no compressing.
 5. **Save**: `library/<video-id>/` holds `meta.json`, `transcript.json`, `frames/`, `article.md`. Each Stage's output is saved as soon as it finishes, so a cancelled or failed Job leaves an incomplete Library entry that can be Resumed.
 
 ### Job lifecycle
