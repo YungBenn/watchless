@@ -1,6 +1,7 @@
 """Job runner: owns the single active Job and tells every subscriber what happens."""
 
 import asyncio
+import contextlib
 import shutil
 import threading
 from collections.abc import AsyncIterator, Callable
@@ -19,6 +20,11 @@ Event = tuple[str, Any]
 StageStatus = Literal["waiting", "running", "done", "failed"]
 JobStatus = Literal["running", "done", "failed", "cancelled"]
 JobKind = Literal["new", "resume", "regenerate"]
+
+# How long a cancel waits for the Job to stop at its next progress report. A boundary can stall
+# without reporting (a hung download, a model fetch): the Job is then cancelled without it, and the
+# stalled worker thread is left to end on its own, its output dropped.
+CANCEL_WAIT = 5.0
 
 
 @dataclass
@@ -99,18 +105,23 @@ class JobRunner:
         return job
 
     async def cancel(self) -> Job:
-        """Stops the active Job at its next progress report, and returns once it has stopped."""
+        """Stops the active Job at its next progress report, or after CANCEL_WAIT, whichever is first."""
         job, task = self.running, self._task
         if job is None or task is None:
             raise WatchlessError("no_job", "No video is processing", 404)
         job.stop.set()
-        await asyncio.shield(task)
+        await asyncio.wait({task}, timeout=CANCEL_WAIT)
+        if not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+            self._cancelled(job)
         return job
 
     async def reset(self) -> None:
         """For tests: lets a running Job finish, then forgets it and empties the Library."""
         if self._task:
-            await self._task
+            await asyncio.wait({self._task})
         self.job = self._task = None
         shutil.rmtree(self.library.root, ignore_errors=True)
         self.library.root.mkdir(parents=True)
@@ -162,18 +173,25 @@ class JobRunner:
             self._stage(job, stage, "done")
             return result
 
+        # Each worker checks for a cancel before it saves, so a stalled one that ends after its Job
+        # was cancelled leaves the Library entry as it was.
         def download() -> Path:
-            lib.save_meta(a.video_source.metadata(vid))
+            meta = a.video_source.metadata(vid)
+            check()
+            lib.save_meta(meta)
             downloaded = a.video_source.download(vid, lib.download_dir(vid), reporter("download"))
+            check()
             return lib.keep_video(vid, downloaded)
 
         def transcribe() -> Transcript | None:
             transcript = a.transcriber.transcribe(video, reporter("transcribe"))
+            check()
             lib.save_transcript(vid, transcript)
             return transcript
 
         def frames() -> list[Frame]:
             found = extract_frames(video, lib.frames_dir(vid), meta.duration, reporter("frames"))
+            check()
             lib.save_frames(vid, found)
             return found
 
@@ -219,17 +237,17 @@ class JobRunner:
             # The old Article is replaced in one step, and only once the new one is whole.
             lib.save_article(vid, job.article)
         except asyncio.CancelledError:
-            job.stop.set()  # the server is stopping: the worker threads stop with it
-            keep_partial()
+            # The server is stopping, or a cancel gave up waiting (it reports the cancel itself).
+            if not job.stop.is_set():
+                job.stop.set()  # the worker threads stop with the server
+                keep_partial()
             raise
         except Exception as exc:
-            cancelled = job.stop.is_set()
-            for name in failed:
-                job.stages[name].status = "waiting" if cancelled else "failed"
-            if cancelled:
-                job.status = "cancelled"
-                self._emit(job, "cancelled", {"videoId": vid})
+            if job.stop.is_set():
+                self._cancelled(job)
                 return
+            for name in failed:
+                job.stages[name].status = "failed"
             code, message = (
                 (exc.code, exc.message) if isinstance(exc, WatchlessError) else ("failed", str(exc))
             )
@@ -241,17 +259,29 @@ class JobRunner:
         job.status = "done"
         self._emit(job, "done", {"videoId": vid})
 
+    def _cancelled(self, job: Job) -> None:
+        """The Stages that were running go back to waiting: their output was never saved."""
+        for stage in job.stages.values():
+            if stage.status == "running":
+                stage.status = "waiting"
+        job.status = "cancelled"
+        self._emit(job, "cancelled", {"videoId": job.video_id})
+
     def _stage(self, job: Job, stage: str, status: StageStatus) -> None:
         job.stages[stage].status = status
         self._emit(job, "stage", {"stage": stage, "status": status})
 
     def _progress(self, job: Job, stage: str, progress: float) -> None:
+        if job.status != "running":
+            return  # a late report from a worker its cancelled Job no longer waits for
         progress = round(progress, 2)
         if progress != job.stages[stage].progress:
             job.stages[stage].progress = progress
             self._emit(job, "progress", {"stage": stage, "progress": progress})
 
     def _article(self, job: Job, chunk: str) -> None:
+        if job.status != "running":
+            return
         job.article += chunk
         self._emit(job, "article", {"text": chunk})
 
