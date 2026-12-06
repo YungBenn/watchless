@@ -10,6 +10,11 @@ class JobStore {
     if (this.current?.status === 'running') this.#follow();
   }
 
+  /** Forgets the finished Job when its Library entry is deleted. */
+  forget(videoId: string) {
+    if (this.current?.videoId === videoId && this.current.status !== 'running') this.current = null;
+  }
+
   async start(url: string) {
     this.current = await startJob(url);
     this.#follow();

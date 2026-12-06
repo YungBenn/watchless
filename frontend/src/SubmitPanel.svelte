@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiError, getPreview, type Preview } from './lib/api';
   import { job } from './lib/job.svelte';
+  import { library } from './lib/library.svelte';
   import Icon from './Icon.svelte';
 
   let url = $state('');
@@ -51,12 +52,20 @@
     return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
   }
 
+  async function openArticle() {
+    if (!preview) return;
+    await library.open(preview.videoId);
+    url = '';
+  }
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
+    if (preview?.library?.state === 'complete') return openArticle();
     busy = true;
     error = '';
     try {
       await job.start(url);
+      library.close();
       url = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : UNREACHABLE;
@@ -84,9 +93,15 @@
       bind:value={url}
     />
     <div class="wl-url__actions">
-      <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit" disabled={busy || !preview} aria-busy={busy}>
-        Read it <Icon name="arrow-right" />
-      </button>
+      {#if preview?.library?.state === 'complete'}
+        <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit">
+          Open article <Icon name="arrow-right" />
+        </button>
+      {:else}
+        <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit" disabled={busy || !preview} aria-busy={busy}>
+          Read it <Icon name="arrow-right" />
+        </button>
+      {/if}
     </div>
   </div>
   <p class="wl-url__help" id="url-help" role={error ? 'alert' : undefined}>
