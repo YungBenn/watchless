@@ -4,6 +4,8 @@ WATCHLESS_ADAPTERS  real (default) or fake: which Video source, Transcriber and 
 WATCHLESS_PORT      default 8765
 WATCHLESS_LIBRARY   default <repo>/library
 WATCHLESS_STATIC    the built page, default <repo>/frontend/dist
+
+With the fake adapters, WATCHLESS_FAKE_CREDENTIALS=missing makes Anthropic credentials missing.
 """
 
 import os

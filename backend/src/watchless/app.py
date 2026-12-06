@@ -34,6 +34,10 @@ def create_app(library: Path, adapters: str, static: Path | None = None) -> Fast
             raise WatchlessError("no_job", "No video is processing", 404)
         return runner.job
 
+    @app.get("/api/health")
+    async def health() -> dict[str, bool]:
+        return {"anthropicCredentials": runner.adapters.writer.has_credentials()}
+
     @app.post("/api/jobs", status_code=202)
     async def start_job(body: StartJob) -> dict[str, Any]:
         video_id = parse_video_id(body.url)

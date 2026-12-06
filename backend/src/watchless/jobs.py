@@ -117,7 +117,9 @@ class JobRunner:
             lib.delete_video(vid)
 
             def write() -> None:
-                stream = a.writer.write(meta, transcript, frames, visuals_only=transcript is None)
+                stream = a.writer.write(
+                    meta, transcript, frames, lib.frames_dir(vid), visuals_only=transcript is None
+                )
                 for chunk in stream:
                     loop.call_soon_threadsafe(self._article, job, chunk)
 
