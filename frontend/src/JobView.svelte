@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError, getEntry, type JobSnapshot, type LibraryDetail, type StageName, type StageStatus } from './lib/api';
+  import { entryReading } from './lib/article';
   import { job as jobs } from './lib/job.svelte';
   import Reading from './Reading.svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -49,10 +50,10 @@
   let stored = $state<LibraryDetail | null>(null);
   let regenerating = $derived(job.kind === 'regenerate' && job.status !== 'done');
   $effect(() => {
-    const [videoId, status] = [job.videoId, job.status];
-    if (!regenerating) return;
+    // Reads job.status itself, not `regenerating`, so it runs again when the Regenerate ends.
+    const { videoId, kind, status } = job;
+    if (kind !== 'regenerate' || status === 'done') return;
     let live = true;
-    void status;
     getEntry(videoId)
       .then((entry) => live && (stored = entry))
       .catch(() => {});
@@ -164,14 +165,7 @@
 
 {#if regenerating}
   {#if stored?.videoId === job.videoId && stored.article}
-    <Reading
-      videoId={stored.videoId}
-      article={stored.article}
-      frames={stored.frames}
-      language={stored.language}
-      visualsOnly={stored.visualsOnly}
-      cutOff={stored.partial ? 'Writing stopped before the end.' : null}
-    />
+    <Reading {...entryReading(stored)} />
   {/if}
 {:else if job.article}
   <Reading

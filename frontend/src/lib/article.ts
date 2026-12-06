@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
-import type { Frame } from './api';
+import type { Frame, LibraryDetail } from './api';
 
 const MARKER = /\[\[F(\d+)\]\]/g;
 
@@ -92,5 +92,15 @@ export function readingStats(markdown: string) {
 /** `Article title.md` for the download. */
 export const markdownFilename = (markdown: string, videoId: string) =>
   `${(markdown.match(/^# (.+)$/m)?.[1] ?? videoId).replace(/[\\/:*?"<>|]+/g, '').trim() || videoId}.md`;
+
+/** The Reading view props for an Article opened from the Library. */
+export const entryReading = (entry: LibraryDetail) => ({
+  videoId: entry.videoId,
+  article: entry.article,
+  frames: entry.frames,
+  language: entry.language,
+  visualsOnly: entry.visualsOnly,
+  cutOff: entry.partial ? 'Writing stopped before the end.' : null,
+});
 
 export { clock };

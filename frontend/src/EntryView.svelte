@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError, STAGE_LABELS, type LibraryDetail } from './lib/api';
+  import { entryReading } from './lib/article';
   import { job } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
   import Icon from './Icon.svelte';
@@ -19,14 +20,7 @@
 </script>
 
 {#if entry.article}
-  <Reading
-    videoId={entry.videoId}
-    article={entry.article}
-    frames={entry.frames}
-    language={entry.language}
-    visualsOnly={entry.visualsOnly}
-    cutOff={entry.partial ? 'Writing stopped before the end.' : null}
-  />
+  <Reading {...entryReading(entry)} />
 {:else}
   <div class="entry__missing" role="status">
     <p>
