@@ -38,6 +38,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+export interface Preview {
+  videoId: string;
+  title: string;
+  channel: string;
+  duration: number;
+  thumbnail: string;
+  estimate: { minutes: number; costUsd: number } | null;
+}
+
+export const getPreview = (url: string, signal: AbortSignal) =>
+  request<Preview>(`/api/preview?url=${encodeURIComponent(url)}`, { signal });
+
 export const startJob = (url: string) =>
   request<JobSnapshot>('/api/jobs', {
     method: 'POST',
