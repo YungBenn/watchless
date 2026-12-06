@@ -34,7 +34,8 @@ test('paste a URL, watch the Stages, read the Article', async ({ page }) => {
 // These share the first test's server, which only ever sees one fresh page load, so they stay below it.
 test('Frames show inline and open in a lightbox', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  // Its own video: one already in the Library would offer "Open article" instead.
+  await page.getByLabel('YouTube link').fill('https://youtu.be/frames_lbox');
   await page.getByRole('button', { name: 'Read it' }).click();
 
   const article = page.locator('article.wl-prose');
@@ -44,7 +45,7 @@ test('Frames show inline and open in a lightbox', async ({ page }) => {
   await expect(article).not.toContainText('[[F');
   const images = article.locator('figure img');
   await expect(images).toHaveCount(3);
-  await expect(images.first()).toHaveAttribute('src', '/api/library/dQw4w9WgXcQ/frames/0001.jpg');
+  await expect(images.first()).toHaveAttribute('src', '/api/library/frames_lbox/frames/0001.jpg');
   await expect.poll(() => images.first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1024);
 
   // Click opens the lightbox on that Frame; left and right page through all inline Frames.
