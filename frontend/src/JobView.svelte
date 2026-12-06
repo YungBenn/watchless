@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiError, type JobSnapshot, type StageName, type StageStatus } from './lib/api';
+  import { ApiError, getEntry, type JobSnapshot, type LibraryDetail, type StageName, type StageStatus } from './lib/api';
   import { job as jobs } from './lib/job.svelte';
   import Reading from './Reading.svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -44,6 +44,23 @@
       stopping = false;
     }
   }
+  // A Regenerate shows the old Article until the new one is whole, and a failed or cancelled one
+  // keeps it: the Library entry is only replaced on success, so it is read again when the Job ends.
+  let stored = $state<LibraryDetail | null>(null);
+  let regenerating = $derived(job.kind === 'regenerate' && job.status !== 'done');
+  $effect(() => {
+    const [videoId, status] = [job.videoId, job.status];
+    if (!regenerating) return;
+    let live = true;
+    void status;
+    getEntry(videoId)
+      .then((entry) => live && (stored = entry))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  });
+
   // A Job that wrote some text left a Partial Article, which only Regenerate can replace.
   let action = $derived<'resume' | 'regenerate'>(job.kind === 'regenerate' || job.article ? 'regenerate' : 'resume');
   async function again() {
@@ -145,6 +162,25 @@
   </div>
 </dialog>
 
-{#if job.article}
-  <Reading {job} />
+{#if regenerating}
+  {#if stored?.videoId === job.videoId && stored.article}
+    <Reading
+      videoId={stored.videoId}
+      article={stored.article}
+      frames={stored.frames}
+      language={stored.language}
+      visualsOnly={stored.visualsOnly}
+      cutOff={stored.partial ? 'Writing stopped before the end.' : null}
+    />
+  {/if}
+{:else if job.article}
+  <Reading
+    videoId={job.videoId}
+    article={job.article}
+    frames={job.frames}
+    language={job.language}
+    writing={job.stages.find((s) => s.name === 'write')?.status === 'running'}
+    visualsOnly={job.noSpeech}
+    cutOff={job.status === 'failed' && job.error?.stage === 'write' ? job.error.message : null}
+  />
 {/if}

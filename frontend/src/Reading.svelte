@@ -1,20 +1,37 @@
 <script lang="ts">
-  import type { JobSnapshot } from './lib/api';
+  import type { Frame } from './lib/api';
   import { inlineFrames, markdownFilename, readingStats, renderArticle, tocOf } from './lib/article';
   import { prefs } from './lib/prefs.svelte';
   import Lightbox from './Lightbox.svelte';
   import Icon from './Icon.svelte';
   import Callout from './Callout.svelte';
   import { job as jobs } from './lib/job.svelte';
+  import { library } from './lib/library.svelte';
 
-  let { job }: { job: JobSnapshot } = $props();
+  /** One Article, streaming from a Job or opened from the Library. `cutOff` says why a Partial Article stopped. */
+  let {
+    videoId,
+    article: text,
+    frames,
+    language: code,
+    writing = false,
+    visualsOnly,
+    cutOff = null,
+  }: {
+    videoId: string;
+    article: string;
+    frames: Frame[];
+    language: string | null;
+    writing?: boolean;
+    visualsOnly: boolean;
+    cutOff?: string | null;
+  } = $props();
 
-  let writing = $derived(job.stages.find((s) => s.name === 'write')?.status === 'running');
-  let html = $derived(renderArticle(job.article, job.videoId, job.frames, writing));
+  let html = $derived(renderArticle(text, videoId, frames, writing));
   let toc = $derived(tocOf(html));
-  let inline = $derived(inlineFrames(job.article, job.frames));
-  let stats = $derived(readingStats(job.article));
-  let language = $derived(job.language ? new Intl.DisplayNames(undefined, { type: 'language' }).of(job.language) : null);
+  let inline = $derived(inlineFrames(text, frames));
+  let stats = $derived(readingStats(text));
+  let language = $derived(code ? new Intl.DisplayNames(undefined, { type: 'language' }).of(code) : null);
   let shown = $state<number | null>(null);
   function openFrame(e: MouseEvent) {
     const n = (e.target as Element).closest<HTMLElement>('[data-frame]')?.dataset.frame;
@@ -46,12 +63,12 @@
     onscroll();
   });
 
-  let cutOff = $derived(job.status === 'failed' && job.error?.stage === 'write');
   let failure = $state('');
   async function regenerate() {
     failure = '';
     try {
-      await jobs.start({ videoId: job.videoId, action: 'regenerate' });
+      await jobs.start({ videoId, action: 'regenerate' });
+      library.close();
     } catch (e) {
       failure = e instanceof Error ? e.message : 'Could not start the job.';
     }
@@ -59,14 +76,14 @@
 
   let copied = $state(false);
   async function copy() {
-    await navigator.clipboard.writeText(job.article);
+    await navigator.clipboard.writeText(text);
     copied = true;
     setTimeout(() => (copied = false), 2000);
   }
   function download() {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([job.article], { type: 'text/markdown' }));
-    a.download = markdownFilename(job.article, job.videoId);
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+    a.download = markdownFilename(text, videoId);
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -95,7 +112,7 @@
   <header class="wl-vh reading__head">
     <div>
       <div class="wl-vh__eyebrow">
-        <a href="https://www.youtube.com/watch?v={job.videoId}" target="_blank" rel="noopener">Watch the video on YouTube</a>
+        <a href="https://www.youtube.com/watch?v={videoId}" target="_blank" rel="noopener">Watch the video on YouTube</a>
       </div>
       <ul class="wl-vh__facts" aria-label="Article details">
         {#if language}<li data-fact="language">{language}</li>{/if}
@@ -114,17 +131,22 @@
     </div>
   </header>
 
-  {#if job.noSpeech}
+  {#if visualsOnly}
     <Callout tone="info" title="No speech in this video">
       This Article is written from the Frames and the video's description alone.
     </Callout>
   {/if}
   {#if cutOff}
     <Callout tone="warning" title="This Article is cut off">
-      {job.error?.message} What was written is kept below. Regenerate rewrites the whole Article.
+      {cutOff} What was written is kept below. Regenerate rewrites the whole Article.
       {#snippet action()}
         {#if failure}<p class="job__failure" role="alert">{failure}</p>{/if}
-        <button type="button" class="wl-btn wl-btn--secondary wl-btn--sm" onclick={regenerate}>
+        <button
+          type="button"
+          class="wl-btn wl-btn--secondary wl-btn--sm"
+          disabled={jobs.current?.status === 'running'}
+          onclick={regenerate}
+        >
           <Icon name="rotate-ccw" class="wl-icon--sm" />Regenerate
         </button>
       {/snippet}
@@ -163,4 +185,4 @@
   </button>
 {/if}
 
-<Lightbox videoId={job.videoId} frames={inline} bind:shown />
+<Lightbox {videoId} frames={inline} bind:shown />

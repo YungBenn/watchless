@@ -1,4 +1,21 @@
-import { expect, test } from './fixtures';
+import { expect, test, type Page } from './fixtures';
+
+/** The reading view: header facts and actions, contents, progress bar and the reading font size. */
+async function expectReadingView(page: Page) {
+  const facts = page.getByRole('list', { name: 'Article details' });
+  await expect(facts).toContainText('English');
+  await expect(facts).toContainText(/\d+ words/);
+  await expect(facts).toContainText('1 min read');
+  await expect(page.getByRole('button', { name: /Copy Markdown/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download .md' })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Reading progress' })).toBeAttached();
+  await expect(page.getByRole('navigation', { name: 'Table of contents' }).getByRole('link')).toHaveText([
+    'The ember slide',
+    'The cut to ink',
+    'Ending on paper',
+  ]);
+  await expect(page.locator('article.wl-prose')).toHaveAttribute('data-size', /.+/);
+}
 
 test('the Library lists, searches, opens and deletes entries', async ({ page }) => {
   await page.goto('/');
@@ -36,6 +53,12 @@ test('the Library lists, searches, opens and deletes entries', async ({ page }) 
   await expect(page.locator('article.wl-prose').getByRole('heading', { level: 1 })).toHaveText(
     'How scene changes become Frames',
   );
+  await expectReadingView(page);
+
+  // After a reload, the entry opened from the sidebar reads the same way.
+  await page.reload();
+  await entry.click();
+  await expectReadingView(page);
 
   // A Video already in the Library offers "Open article" instead of processing again.
   await page.getByLabel('YouTube link').fill('https://youtu.be/lib_entry_1');

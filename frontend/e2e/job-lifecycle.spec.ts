@@ -65,6 +65,10 @@ test('one Job at a time, cancel keeps finished Stages, then Resume and Regenerat
   await page.getByRole('button', { name: 'Regenerate' }).click();
   await expect(step(page, 'write')).toHaveClass(/is-running/);
   for (const done of ['download', 'transcribe', 'frames']) await expect(step(page, done)).toHaveClass(/is-done/);
+  // While the new Article is written, the old one stays readable in full.
+  await expect(page.locator('article.wl-prose')).toHaveCount(1);
+  await expect(page.locator('article.wl-prose')).toContainText("Don't watch it. Read it.");
+  await expect(page.locator('article.wl-prose')).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('.wl-pipe')).toBeVisible();
   await page.locator('.wl-pipe').getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toContainText('The old Article stays as it is.');

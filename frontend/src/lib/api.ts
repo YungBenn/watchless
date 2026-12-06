@@ -100,6 +100,8 @@ export interface LibraryEntry {
 
 export interface LibraryDetail extends LibraryEntry {
   article: string;
+  /** The Article language the Writer named, as an ISO 639-1 code. */
+  language: string | null;
   frames: Frame[];
   partial: boolean;
   visualsOnly: boolean;
