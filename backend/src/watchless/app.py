@@ -17,7 +17,7 @@ from watchless.errors import WatchlessError
 from watchless.estimate import long_video_estimate
 from watchless.jobs import Job, JobRunner
 from watchless.library import Library
-from watchless.video_ref import parse_video_id
+from watchless.video_ref import is_video_id, parse_video_id
 
 
 class StartJob(BaseModel):
@@ -66,9 +66,6 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
             ),
         }
 
-    def valid_id(video_id: str) -> bool:
-        return parse_video_id(f"youtu.be/{video_id}") == video_id
-
     def active(video_id: str) -> bool:
         return runner.running is not None and runner.running.video_id == video_id
 
@@ -78,7 +75,7 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
 
     @app.get("/api/library/{video_id}")
     async def get_entry(video_id: str) -> dict[str, Any]:
-        entry = store.read(video_id) if valid_id(video_id) else None
+        entry = store.read(video_id) if is_video_id(video_id) else None
         if entry is None:
             raise WatchlessError("not_found", "That video isn't in the Library", 404)
         return {**entry, "active": active(video_id)}
@@ -87,7 +84,7 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
     async def delete_entry(video_id: str) -> None:
         if active(video_id):
             raise WatchlessError("busy", "This video is processing right now", 409)
-        if not valid_id(video_id) or not store.delete(video_id):
+        if not is_video_id(video_id) or not store.delete(video_id):
             raise WatchlessError("not_found", "That video isn't in the Library", 404)
         if runner.job and runner.job.video_id == video_id:
             runner.job = None  # the finished Job's Article is gone with its entry
@@ -95,7 +92,7 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
     @app.post("/api/jobs", status_code=202)
     async def start_job(body: StartJob) -> dict[str, Any]:
         if body.action:
-            if not (body.videoId and valid_id(body.videoId)):
+            if not (body.videoId and is_video_id(body.videoId)):
                 raise WatchlessError("not_found", "That video isn't in the Library", 404)
             return runner.start(body.videoId, body.action).snapshot()
         video_id = parse_video_id(body.url or "")
@@ -119,9 +116,7 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
     @app.get("/api/library/{video_id}/frames/{name}")
     async def frame_image(video_id: str, name: str) -> FileResponse:
         file = library / video_id / "frames" / name
-        if not (
-            re.fullmatch(r"[\w-]{11}", video_id) and re.fullmatch(r"\d{4}\.jpg", name) and file.is_file()
-        ):
+        if not (is_video_id(video_id) and re.fullmatch(r"[0-9]{4}\.jpg", name) and file.is_file()):
             raise WatchlessError("not_found", "No such Frame", 404)
         return FileResponse(file, media_type="image/jpeg")
 

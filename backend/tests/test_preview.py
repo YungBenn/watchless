@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from watchless.video_ref import parse_video_id
+from watchless.video_ref import is_video_id, parse_video_id
 from watchless.video_source import classify
 
 ID = "dQw4w9WgXcQ"
@@ -42,10 +42,23 @@ def test_every_url_form_resolves_to_the_same_id(url: str) -> None:
         "ftp://youtu.be/" + ID,
         "https://notyoutube.com/shorts/" + ID,
         "https://youtu.be/",
+        f"https://www.youtube.com/watch?v={ID}%0A",
     ],
 )
 def test_other_links_are_not_videos(url: str) -> None:
     assert parse_video_id(url) is None
+
+
+def test_video_ids_are_exactly_eleven_ascii_id_characters() -> None:
+    assert is_video_id(ID)
+    assert is_video_id("a-b_c012345")
+    for bad in (f"{ID}\n", "dQw4w9WgXcé", "dQw4w9WgXc", f"{ID}A", "dQw4w9WgX/c"):
+        assert not is_video_id(bad), bad
+
+
+def test_frame_and_entry_routes_refuse_non_ascii_ids(client: httpx.Client) -> None:
+    for path in ("/api/library/dQw4w9WgXcé", "/api/library/dQw4w9WgXcé/frames/0001.jpg"):
+        assert client.get(path).status_code == 404
 
 
 def test_preview_returns_metadata(client: httpx.Client) -> None:

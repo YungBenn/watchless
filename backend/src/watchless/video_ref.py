@@ -1,9 +1,14 @@
 import re
 from urllib.parse import parse_qs, urlparse
 
-_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 _HOSTS = {"youtube.com", "youtube-nocookie.com", "music.youtube.com"}
 _PATH_FORMS = ("shorts", "embed", "live", "v")  # youtube.com/<form>/<id>
+
+
+def is_video_id(value: str) -> bool:
+    """Whether value is a YouTube video id: exactly 11 of A-Z, a-z, 0-9, _ and -."""
+    return _ID.fullmatch(value) is not None
 
 
 def parse_video_id(url: str) -> str | None:
@@ -22,4 +27,4 @@ def parse_video_id(url: str) -> str | None:
         candidate = parts[1]
     else:
         return None
-    return candidate if _ID.match(candidate) else None
+    return candidate if is_video_id(candidate) else None
