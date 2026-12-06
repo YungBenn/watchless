@@ -2,6 +2,8 @@
 
 ADAPTERS ?= real
 PORT ?= 8765
+# Optional local settings such as ANTHROPIC_BASE_URL and ANTHROPIC_API_KEY (gitignored).
+ENV_FILE := $(if $(wildcard .env),--env-file .env)
 
 PAGE_SOURCES := $(shell find frontend/src frontend/public -type f) \
 	frontend/index.html frontend/vite.config.ts frontend/package.json frontend/bun.lock
@@ -17,11 +19,11 @@ frontend/dist/index.html: $(PAGE_SOURCES)
 	cd frontend && bun run build
 
 run: frontend/dist/index.html
-	WATCHLESS_ADAPTERS=$(ADAPTERS) WATCHLESS_PORT=$(PORT) uv run --project backend watchless
+	WATCHLESS_ADAPTERS=$(ADAPTERS) WATCHLESS_PORT=$(PORT) uv run $(ENV_FILE) --project backend watchless
 
 dev:
 	(trap 'kill 0' INT TERM EXIT; \
-	 WATCHLESS_ADAPTERS=$(ADAPTERS) WATCHLESS_PORT=$(PORT) uv run --project backend watchless & \
+	 WATCHLESS_ADAPTERS=$(ADAPTERS) WATCHLESS_PORT=$(PORT) uv run $(ENV_FILE) --project backend watchless & \
 	 cd frontend && WATCHLESS_PORT=$(PORT) bun run dev)
 
 gate:

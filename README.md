@@ -19,7 +19,7 @@ Settings, read once when the server starts:
 - `PORT=8800` (`WATCHLESS_PORT`) changes the port, default 8765.
 - `WATCHLESS_LIBRARY` moves the Library, default `library/` in the repo.
 
-Writing the Article needs Anthropic API credentials: run `ant auth login`, or set `ANTHROPIC_API_KEY` before `make run`. The page shows these commands when credentials are missing.
+Writing the Article needs Anthropic API credentials: run `ant auth login`, or set `ANTHROPIC_API_KEY` before `make run`. The page shows these commands when credentials are missing. To send requests through a proxy such as 9router, copy `.env.example` to `.env` (gitignored) and fill it in; `make run` and `make dev` load it.
 
 The fake Writer streams a canned Article. Video id `writeRefuse` makes it refuse partway and `writeFailed` makes it fail partway, `writeNoWifi` loses the network partway, ids starting with `flaky` fail partway only the first time, ids starting with `silent` have no speech, and ids starting with `slow` stream slowly enough to cancel; `WATCHLESS_FAKE_CREDENTIALS=missing` makes the credentials missing.
 
