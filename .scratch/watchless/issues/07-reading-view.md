@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-- [ ] `[m:ss]` and `[h:mm:ss]` timestamps become links to the YouTube Video at that time
-- [ ] The sticky table of contents highlights the current section
-- [ ] A reading progress indicator reflects scroll position
-- [ ] The Video header shows Article language, word count and reading time
-- [ ] Copy as Markdown and download as `.md` work, and `Cmd+Shift+C` copies
-- [ ] Covered through Playwright
+- [x] `[m:ss]` and `[h:mm:ss]` timestamps become links to the YouTube Video at that time
+- [x] The sticky table of contents highlights the current section
+- [x] A reading progress indicator reflects scroll position
+- [x] The Video header shows Article language, word count and reading time
+- [x] Copy as Markdown and download as `.md` work, and `Cmd+Shift+C` copies
+- [x] Covered through Playwright
