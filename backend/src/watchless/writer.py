@@ -114,7 +114,8 @@ def strip_language(stream: Generator[str], found: Callable[[str], object]) -> Ge
         head = ""
         for chunk in stream:
             head += chunk
-            if "\n" in head or len(head) > 200:
+            # The first line with text in it decides: leading blank lines may come before the marker.
+            if "\n" in head.lstrip() or len(head) > 200:
                 break
             yield ""  # nothing to show yet, but a cancelled Job can still stop here
         language, rest = split_language(head)
