@@ -32,6 +32,16 @@ class StallingSource(FakeVideoSource):
         return super().download(video_id, dest_dir, lambda _: None)
 
 
+def resume_once_stopped(client: httpx.Client) -> httpx.Response:
+    """Resumes STALLED, retrying while its released worker is still ending (409 stopping)."""
+    deadline = time.monotonic() + 5
+    while (
+        resumed := client.post("/api/jobs", json={"videoId": STALLED, "action": "resume"})
+    ).status_code == 409 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return resumed
+
+
 @pytest.fixture
 def source() -> StallingSource:
     return StallingSource()
@@ -66,7 +76,7 @@ def test_cancel_does_not_wait_for_a_stalled_stage(
     assert entry(client, STALLED)["nextStage"] == "download"
 
     # A new Job can start once the stalled worker has ended.
-    assert client.post("/api/jobs", json={"videoId": STALLED, "action": "resume"}).status_code == 202
+    assert resume_once_stopped(client).status_code == 202
     assert wait_for(client, lambda j: j["status"] != "running")["status"] == "done"
 
 
@@ -88,10 +98,5 @@ def test_the_video_waits_for_its_stalled_worker_before_a_new_job(
     assert wait_for(client, lambda j: j["status"] != "running")["status"] == "done"
 
     source.release.set()
-    deadline = time.monotonic() + 5
-    while (
-        resumed := client.post("/api/jobs", json={"videoId": STALLED, "action": "resume"})
-    ).status_code == 409 and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert resumed.status_code == 202
+    assert resume_once_stopped(client).status_code == 202
     assert wait_for(client, lambda j: j["status"] != "running")["status"] == "done"
