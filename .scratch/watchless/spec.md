@@ -131,13 +131,13 @@ Watchless is a local web app on my Mac. I paste a YouTube link and get a complet
 ### HTTP API contract
 
 - `GET /api/preview?url=` returns the video id, title, channel, duration, thumbnail, a long-video estimate (time and cost) when over 3 hours, and the Library entry state if one exists. Invalid URLs and unavailable or live Videos return a typed error.
-- `POST /api/jobs` with `{url}` for a new Video, or `{videoId, action: "resume" | "regenerate"}`, starts a Job. It returns `409` with "A video is already processing" if one is active.
+- `POST /api/jobs` with `{url}` for a new Video, or `{videoId, action: "resume" | "regenerate"}`, starts a Job. It returns `409` with "A video is already processing" if one is active. It also returns `409` (code `stopping`, "This video is still stopping. Try again in a moment.") while a cancelled Job's stalled worker for that Video has not ended yet.
 - `GET /api/jobs/current` returns the snapshot (video id, kind, status, Stages and their progress, Article text so far) of the current Job, or of the last finished one so the page can still show how it ended, or nothing.
 - `GET /api/jobs/current/events` is a Server-Sent Events stream of the active Job's events. It starts with a snapshot so that a reconnect (including after a page refresh) catches up.
 - `DELETE /api/jobs/current` cancels the active Job.
 - `GET /api/library?q=` lists Library entries, newest first, filtered by title or channel. Each entry includes its state and whether it has the active Job.
 - `GET /api/library/{videoId}` returns an entry's metadata, Article, Frame list and flags (partial, visuals-only).
-- `DELETE /api/library/{videoId}` deletes an entry. It returns `409` while that entry has the active Job.
+- `DELETE /api/library/{videoId}` deletes an entry. It returns `409` while that entry has the active Job. It returns the same `stopping` `409` while that Video's stalled worker has not ended.
 - Frame images are served as static files from the entry.
 - `GET /api/health` reports missing Anthropic credentials, so the UI can show the setup command up front.
 
