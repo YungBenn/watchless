@@ -68,7 +68,7 @@ def test_failure_keeps_a_partial_article_and_regenerate_rewrites_it_whole(
     assert article_chunks(events) == FAKE_ARTICLE, "the whole Article is rewritten, not continued"
     entry = client.get(f"/api/library/{video}").json()
     assert (entry["state"], entry["partial"], entry["article"]) == ("complete", False, FAKE_ARTICLE)
-    assert not (server.library / video / "article.partial").exists()
+    assert not (server.library / video / "article.partial.md").exists()
 
 
 @pytest.mark.parametrize("adapters", [[OK, FAILS]], indirect=True)

@@ -11,6 +11,8 @@ from watchless.transcriber import Segment, Transcript
 from watchless.video_source import Chapter, Metadata
 
 STAGES = ("download", "transcribe", "frames", "write")
+ARTICLE = "article.md"
+PARTIAL = "article.partial.md"
 
 
 class Library:
@@ -49,10 +51,11 @@ class Library:
             for s, f in (
                 ("transcribe", "transcript.json"),
                 ("frames", "frames.json"),
-                ("write", "article.md"),
             )
             if (folder / f).is_file()
         }
+        if self._article_file(video_id):
+            done.add("write")
         if self.video(video_id) or {"transcribe", "frames"} <= done:
             done.add("download")
         return done
@@ -85,17 +88,19 @@ class Library:
         self._write(video_id, "frames.json", json.dumps([asdict(f) for f in frames], indent=2))
 
     def save_article(self, video_id: str, text: str, partial: bool = False) -> None:
-        """A partial Article is marked by a file next to it, set before the text and cleared after it."""
-        marker = self.entry(video_id) / "article.partial"
-        if partial:
-            marker.touch()
-        self._write(video_id, "article.md", text)
+        """A Partial Article has its own file, so each save is one atomic write and a stop at any
+        point leaves the entry labelled by what is on disk. A whole Article wins over a partial one."""
+        self._write(video_id, PARTIAL if partial else ARTICLE, text)
         if not partial:
-            marker.unlink(missing_ok=True)
+            (self.root / video_id / PARTIAL).unlink(missing_ok=True)
+
+    def _article_file(self, video_id: str) -> Path | None:
+        folder = self.root / video_id
+        return next((f for f in (folder / ARTICLE, folder / PARTIAL) if f.is_file()), None)
 
     def article(self, video_id: str) -> str:
-        file = self.root / video_id / "article.md"
-        return file.read_text(encoding="utf-8") if file.is_file() else ""
+        file = self._article_file(video_id)
+        return file.read_text(encoding="utf-8") if file else ""
 
     def summary(self, video_id: str) -> dict[str, Any] | None:
         """Metadata plus state for one entry, or None when the Library has no such entry."""
@@ -106,7 +111,7 @@ class Library:
         done = self.finished(video_id)
         state = "incomplete"
         if "write" in done:
-            state = "partial" if (self.root / video_id / "article.partial").is_file() else "complete"
+            state = "complete" if (self.root / video_id / ARTICLE).is_file() else "partial"
         return {
             "videoId": video_id,
             "title": meta["title"],

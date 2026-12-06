@@ -1,8 +1,13 @@
 """The Library through the API: list, search, open and delete entries."""
 
 import time
+from pathlib import Path
 
 import httpx
+import pytest
+
+from watchless.library import Library
+from watchless.video_source import FakeVideoSource
 
 A = "aaaaaaaaaaa"
 B = "bbbbbbbbbbb"
@@ -64,3 +69,23 @@ def test_preview_reports_library_state(client: httpx.Client) -> None:
         "state": "complete",
         "nextStage": None,
     }
+
+
+def test_a_stop_while_saving_never_mislabels_the_article(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    library = Library(tmp_path)
+    library.save_meta(FakeVideoSource().metadata(A))
+    library.save_article(A, "# Half", partial=True)
+    assert (library.summary(A) or {})["state"] == "partial"
+    assert library.article(A) == "# Half"
+
+    # The server stops right after the whole Article is on disk, before any cleanup runs.
+    def stop(*_: object, **__: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Path, "unlink", stop)
+    with pytest.raises(KeyboardInterrupt):
+        library.save_article(A, "# Whole")
+    assert (library.summary(A) or {})["state"] == "complete"
+    assert library.article(A) == "# Whole"
