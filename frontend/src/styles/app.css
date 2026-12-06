@@ -335,6 +335,8 @@ button.wl-figure__frame:focus-visible { outline: 2px solid var(--color-accent); 
   .reading__toc { display: block; position: absolute; top: 0; bottom: 0; left: calc(100% + var(--space-6)); width: 200px; }
   .reading__toc .wl-toc { position: sticky; top: calc(var(--layout-header) + var(--space-6)); width: 200px; }
 }
+/* With the sidebar open the column has 288px less room. */
+@media (max-width: 1527px) { .wl-app[data-sidebar='open'] .reading__toc { display: none; } }
 
 /* ---------- Header controls, sidebar toggle and drawer, shortcut sheet ---------- */
 .skip { position: absolute; left: var(--space-2); top: -100px; z-index: calc(var(--z-overlay) + 1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text); }
@@ -405,10 +407,11 @@ button.wl-figure__frame:focus-visible { outline: 2px solid var(--color-accent); 
   padding: var(--space-2) var(--space-3);
   border: var(--border-hairline) solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 

@@ -6,7 +6,7 @@ test('a finished Article reads comfortably: timestamps, contents, progress, head
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.setViewportSize({ width: 1600, height: 400 });
   await page.goto('/');
   await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await page.getByRole('button', { name: 'Read it' }).click();
@@ -29,6 +29,12 @@ test('a finished Article reads comfortably: timestamps, contents, progress, head
   // The table of contents highlights the current section as the page scrolls.
   const toc = page.getByRole('navigation', { name: 'Table of contents' });
   await expect(toc.getByRole('link')).toHaveText(['The ember slide', 'The cut to ink', 'Ending on paper']);
+  const right = await toc.evaluate((el) => el.getBoundingClientRect().right);
+  expect(right).toBeLessThanOrEqual(1600);
+  // Without room beside the column and the open sidebar, the contents hide instead of being cut off.
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await expect(toc).toBeHidden();
+  await page.setViewportSize({ width: 1600, height: 400 });
   const bar = page.getByRole('progressbar', { name: 'Reading progress' });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(bar).toHaveAttribute('aria-valuenow', '0');

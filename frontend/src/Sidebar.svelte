@@ -52,7 +52,7 @@
     <Icon name="plus" /> New video
   </button>
   {#if job.status}
-    <button class="side__live" type="button" onclick={() => library.close()}>
+    <button class="side__live wl-badge--live" type="button" onclick={() => library.close()}>
       <span class="wl-badge__dot"></span>{job.status.text}
     </button>
   {/if}

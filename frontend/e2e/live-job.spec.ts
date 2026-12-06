@@ -68,7 +68,7 @@ test('progress shows in the tab title, the sidebar and a live region', async ({ 
 });
 
 test('the view follows streaming text until I scroll up, then offers Jump to latest', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.setViewportSize({ width: 1600, height: 500 });
   const emit = await driven(page);
   await emit('stage', { stage: 'transcribe', status: 'done' });
   await emit('stage', { stage: 'write', status: 'running' });

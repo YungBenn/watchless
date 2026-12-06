@@ -18,6 +18,7 @@ async function expectReadingView(page: Page) {
 }
 
 test('the Library lists, searches, opens and deletes entries', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 720 }); // room for the contents beside the open sidebar
   await page.goto('/');
   const side = page.getByRole('complementary', { name: 'Library' });
   const items = side.locator('.wl-lib-item');

@@ -138,7 +138,7 @@
   {/if}
   {#if cutOff}
     <Callout tone="warning" title="This Article is cut off">
-      {cutOff} What was written is kept below. Regenerate rewrites the whole Article.
+      {cutOff} What was written is kept below.
       {#snippet action()}
         {#if failure}<p class="job__failure" role="alert">{failure}</p>{/if}
         <button
