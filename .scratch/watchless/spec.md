@@ -132,7 +132,7 @@ Watchless is a local web app on my Mac. I paste a YouTube link and get a complet
 
 - `GET /api/preview?url=` returns the video id, title, channel, duration, thumbnail, a long-video estimate (time and cost) when over 3 hours, and the Library entry state if one exists. Invalid URLs and unavailable or live Videos return a typed error.
 - `POST /api/jobs` with `{url}` for a new Video, or `{videoId, action: "resume" | "regenerate"}`, starts a Job. It returns `409` with "A video is already processing" if one is active.
-- `GET /api/jobs/current` returns the active Job's snapshot (video id, kind, Stages and their progress, Article text so far), or nothing.
+- `GET /api/jobs/current` returns the snapshot (video id, kind, status, Stages and their progress, Article text so far) of the current Job, or of the last finished one so the page can still show how it ended, or nothing.
 - `GET /api/jobs/current/events` is a Server-Sent Events stream of the active Job's events. It starts with a snapshot so that a reconnect (including after a page refresh) catches up.
 - `DELETE /api/jobs/current` cancels the active Job.
 - `GET /api/library?q=` lists Library entries, newest first, filtered by title or channel. Each entry includes its state and whether it has the active Job.
