@@ -1,5 +1,6 @@
 """The single server: the HTTP API plus the built page."""
 
+import asyncio
 from collections.abc import AsyncIterable
 from pathlib import Path
 from typing import Annotated, Any
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 
 from watchless.adapters import Adapters, select_adapters
 from watchless.errors import WatchlessError
+from watchless.estimate import long_video_estimate
 from watchless.jobs import Job, JobRunner
 from watchless.library import Library
 from watchless.video_ref import parse_video_id
@@ -33,6 +35,21 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
         if runner.job is None:
             raise WatchlessError("no_job", "No video is processing", 404)
         return runner.job
+
+    @app.get("/api/preview")
+    async def preview(url: str) -> dict[str, Any]:
+        video_id = parse_video_id(url)
+        if video_id is None:
+            raise WatchlessError("invalid_url", "That isn't a YouTube link", 422)
+        meta = await asyncio.to_thread(runner.adapters.video_source.metadata, video_id)
+        return {
+            "videoId": meta.id,
+            "title": meta.title,
+            "channel": meta.channel,
+            "duration": meta.duration,
+            "thumbnail": meta.thumbnail,
+            "estimate": long_video_estimate(meta.duration),
+        }
 
     @app.post("/api/jobs", status_code=202)
     async def start_job(body: StartJob) -> dict[str, Any]:
