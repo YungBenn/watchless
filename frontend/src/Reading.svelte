@@ -22,7 +22,14 @@
   let article = $state<HTMLElement>();
   let progress = $state(0);
   let current = $state('');
+  // While the Article streams the view follows its end, until the reader scrolls up.
+  let following = $state(true);
+  let lastY = 0;
+  const toEnd = () => window.scrollTo(0, document.documentElement.scrollHeight);
   function onscroll() {
+    if (window.scrollY < lastY) following = false;
+    else if (document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 80) following = true;
+    lastY = window.scrollY;
     if (!article) return;
     const box = article.getBoundingClientRect();
     const total = box.height - window.innerHeight;
@@ -32,6 +39,7 @@
   }
   $effect(() => {
     void html;
+    if (writing && following) toEnd();
     onscroll();
   });
 
@@ -110,5 +118,18 @@
     </aside>
   {/if}
 </div>
+
+{#if writing && !following}
+  <button
+    type="button"
+    class="wl-btn wl-btn--secondary reading__jump"
+    onclick={() => {
+      following = true;
+      toEnd();
+    }}
+  >
+    <Icon name="arrow-down" />Jump to latest
+  </button>
+{/if}
 
 <Lightbox videoId={job.videoId} frames={inline} bind:shown />
