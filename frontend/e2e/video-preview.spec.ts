@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 const input = (page: Page) => page.getByLabel('YouTube link');
 const readIt = (page: Page) => page.getByRole('button', { name: 'Read it' });
@@ -72,7 +72,6 @@ test('a video over 3 hours shows the estimate and can still be submitted', async
   await expect(warning).toContainText(/about \d+ minutes and roughly \$\d+\.\d\d/);
 
   await readIt(page).click();
-  // The server keeps the finished Job, so wait for it: later tests need no Job running.
   await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
 });
 

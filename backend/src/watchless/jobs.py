@@ -1,6 +1,7 @@
 """Job runner: owns the single active Job and tells every subscriber what happens."""
 
 import asyncio
+import shutil
 from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -64,6 +65,14 @@ class JobRunner:
         self.job = job = Job(video_id)
         self._task = asyncio.create_task(self._run(job))
         return job
+
+    async def reset(self) -> None:
+        """For tests: lets a running Job finish, then forgets it and empties the Library."""
+        if self._task:
+            await self._task
+        self.job = self._task = None
+        shutil.rmtree(self.library.root, ignore_errors=True)
+        self.library.root.mkdir(parents=True)
 
     async def events(self, job: Job) -> AsyncIterator[Event]:
         """A snapshot first, so a reconnect catches up, then live events until the Job ends."""

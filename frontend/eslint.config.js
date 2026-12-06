@@ -13,6 +13,16 @@ export default ts.config(
     files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: { parserOptions: { parser: ts.parser } },
   },
+  // Specs take `test` from e2e/fixtures.ts, which gives every test a clean server.
+  {
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: '@playwright/test', message: "Import from './fixtures' for a clean server." }] },
+      ],
+    },
+  },
   // {@html} is only fed sanitized Article HTML (DOMPurify) and the fixed icon set.
   { rules: { 'svelte/no-at-html-tags': 'off' } },
 );
