@@ -77,8 +77,8 @@
       </div>
       <ul class="wl-vh__facts" aria-label="Article details">
         {#if language}<li data-fact="language">{language}</li>{/if}
-        <li data-fact="words" class="wl-num">{stats.words.toLocaleString()} words</li>
-        <li data-fact="time" class="wl-num">{stats.minutes} min read</li>
+        <li data-fact="words">{stats.words.toLocaleString()} words</li>
+        <li data-fact="time">{stats.minutes} min read</li>
       </ul>
     </div>
     <div class="wl-vh__actions">
