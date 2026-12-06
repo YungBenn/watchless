@@ -27,12 +27,21 @@ def missing_credentials() -> WatchlessError:
     )
 
 
+NETWORK_MESSAGE = "Couldn't reach Anthropic. Check the internet connection, then Regenerate or Resume."
+
+
 def refused() -> WatchlessError:
-    return WatchlessError("refused", "Claude declined to write an article about this video.")
+    return WatchlessError(
+        "refused",
+        "Claude declined to write an article about this video. "
+        "Regenerate to try again, or keep what was written.",
+    )
 
 
 def failed_partway(why: str) -> WatchlessError:
-    return WatchlessError("failed_partway", f"Writing stopped partway: {why}")
+    return WatchlessError(
+        "failed_partway", f"Writing stopped partway: {why} Regenerate to write the whole Article again."
+    )
 
 
 class Writer(Protocol):
@@ -83,9 +92,13 @@ And it ends on paper [0:04], the third and last Frame.
 
 
 class FakeWriter:
-    """Streams FAKE_ARTICLE. Video id writeRefuse refuses and writeFailed fails, both partway, and
+    """Streams FAKE_ARTICLE. Video id writeRefuse refuses, writeFailed fails and writeNoWifi loses the network, all partway, and
     ids starting with "slow" take several seconds, long enough to cancel.
+    ids starting with "flaky" fail partway the first time only.
     WATCHLESS_FAKE_CREDENTIALS=missing makes the credentials missing."""
+
+    def __init__(self) -> None:
+        self.flaked: set[str] = set()
 
     def has_credentials(self) -> bool:
         return os.environ.get("WATCHLESS_FAKE_CREDENTIALS") != "missing"
@@ -103,6 +116,11 @@ class FakeWriter:
         for n, chunk in enumerate(re.findall(r"\S+\s*", FAKE_ARTICLE)):
             if n == 20 and meta.id == "writeRefuse":
                 raise refused()
+            if n == 20 and meta.id == "writeNoWifi":
+                raise WatchlessError("network", NETWORK_MESSAGE)
+            if n == 20 and meta.id.startswith("flaky") and meta.id not in self.flaked:
+                self.flaked.add(meta.id)
+                raise failed_partway("the connection to Claude closed.")
             if n == 20 and meta.id == "writeFailed":
                 raise failed_partway("the connection to Claude closed.")
             time.sleep(0.05 if meta.id.startswith("slow") else 0.01)
@@ -212,9 +230,7 @@ class RealWriter:
                 "or set a valid ANTHROPIC_API_KEY and restart Watchless.",
             ) from exc
         except anthropic.APIConnectionError as exc:
-            raise WatchlessError(
-                "network", "Couldn't reach Anthropic. Check the internet connection and try again."
-            ) from exc
+            raise WatchlessError("network", NETWORK_MESSAGE) from exc
         except anthropic.APIError as exc:
             if wrote:
                 raise failed_partway(exc.message) from exc

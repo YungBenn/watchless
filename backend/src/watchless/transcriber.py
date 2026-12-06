@@ -53,7 +53,8 @@ class FakeTranscriber:
         for step in range(1, 6):
             time.sleep(0.08)
             progress(step / 5)
-        return self.transcript
+        # The fixture video is copied per entry, so the entry's folder name is the video id.
+        return None if video.parent.name.startswith("silent") else self.transcript
 
 
 MODEL = "mlx-community/whisper-large-v3-turbo"

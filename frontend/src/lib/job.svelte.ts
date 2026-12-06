@@ -60,6 +60,7 @@ class JobStore {
       this.#stage(e.stage).progress = e.progress;
     });
     on<{ language: string }>('language', (e) => (this.current!.language = e.language));
+    on('no_speech', () => (this.current!.noSpeech = true));
     on<Frame[]>('frames', (frames) => (this.current!.frames = frames));
     on<{ text: string }>('article', (e) => (this.current!.article += e.text));
     on('done', () => {

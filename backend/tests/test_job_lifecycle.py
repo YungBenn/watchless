@@ -142,6 +142,7 @@ def test_failed_regenerate_keeps_the_old_article(client: httpx.Client, server: S
     wait_for(client, finished)
     article = server.library / "writeFailed" / "article.md"
     article.write_text("# The old Article\n")
+    article.with_name("article.partial").unlink()  # the old Article was a whole one
 
     assert start(client, videoId="writeFailed", action="regenerate").status_code == 202
     assert read_events(client)[-1][0] == "error"
@@ -192,14 +193,14 @@ def test_a_server_stop_mid_job_leaves_the_true_state(tmp_path: Path) -> None:
     library = tmp_path / "library"
     with serve(library) as first, httpx.Client(base_url=first.url) as client:
         assert start(client, videoId=SLOW).status_code == 202
-        wait_for(client, lambda j: stage(j, "write") == "running")
+        wait_for(client, lambda j: bool(j["article"]))
 
     with serve(library) as second, httpx.Client(base_url=second.url) as client:
         assert client.get("/api/jobs/current").json() is None
-        assert {"state": "incomplete", "nextStage": "write", "active": False}.items() <= entry(
-            client, SLOW
-        ).items()
+        # What was written before the stop is kept as a Partial Article.
+        assert {"state": "partial", "nextStage": None, "active": False}.items() <= entry(client, SLOW).items()
         (library / SLOW / "article.md").write_text("# The old Article\n")
+        (library / SLOW / "article.partial").unlink()
         assert start(client, videoId=SLOW, action="regenerate").status_code == 202
         wait_for(client, lambda j: stage(j, "write") == "running")
 

@@ -77,7 +77,8 @@ class JobRunner:
         entry = self.library.summary(video_id)
         if entry is None and kind != "new":
             raise WatchlessError("not_found", "That video isn't in the Library", 404)
-        state = entry and entry["state"]
+        state: str | None = entry["state"] if entry else None
+        before = self.library.article(video_id)
         if kind == "new" and state:
             raise WatchlessError("in_library", "This video is already in the Library", 409)
         if kind == "resume" and state != "incomplete":
@@ -91,7 +92,7 @@ class JobRunner:
         self.job = job = Job(video_id, kind)
         for name in skip & set(STAGES[:3]):
             job.stages[name] = Stage(name, "done", 1.0)
-        self._task = asyncio.create_task(self._run(job))
+        self._task = asyncio.create_task(self._run(job, state, before))
         return job
 
     async def cancel(self) -> Job:
@@ -125,7 +126,7 @@ class JobRunner:
         finally:
             job.subscribers.remove(queue)
 
-    async def _run(self, job: Job) -> None:
+    async def _run(self, job: Job, state: str | None, before: str) -> None:
         a, lib, vid = self.adapters, self.library, job.video_id
         loop = asyncio.get_running_loop()
         failed: list[str] = []
@@ -183,6 +184,11 @@ class JobRunner:
                     if chunk:
                         loop.call_soon_threadsafe(self._article, job, chunk)
 
+        def keep_partial() -> None:
+            """Writing stopped partway: keep what was written, unless the Library holds more."""
+            if "write" in failed and state != "complete" and len(job.article) > len(before):
+                lib.save_article(vid, job.article, partial=True)
+
         try:
             video = await run_stage("download", download, lambda: lib.video(vid) or Path())
             meta = lib.load_meta(vid)
@@ -211,6 +217,7 @@ class JobRunner:
             lib.save_article(vid, job.article)
         except asyncio.CancelledError:
             job.stop.set()  # the server is stopping: the worker threads stop with it
+            keep_partial()
             raise
         except Exception as exc:
             cancelled = job.stop.is_set()
@@ -223,6 +230,7 @@ class JobRunner:
             code, message = (
                 (exc.code, exc.message) if isinstance(exc, WatchlessError) else ("failed", str(exc))
             )
+            keep_partial()
             job.status = "failed"
             job.error = {"stage": failed[0] if failed else "download", "code": code, "message": message}
             self._emit(job, "error", job.error)

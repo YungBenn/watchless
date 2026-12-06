@@ -44,10 +44,12 @@
       stopping = false;
     }
   }
+  // A Job that wrote some text left a Partial Article, which only Regenerate can replace.
+  let action = $derived<'resume' | 'regenerate'>(job.kind === 'regenerate' || job.article ? 'regenerate' : 'resume');
   async function again() {
     failure = '';
     try {
-      await jobs.start({ videoId: job.videoId, action: job.kind === 'regenerate' ? 'regenerate' : 'resume' });
+      await jobs.start({ videoId: job.videoId, action });
     } catch (e) {
       failure = e instanceof ApiError ? e.message : 'Could not start the job.';
     }
@@ -107,7 +109,7 @@
       </li>
     {/each}
   </ol>
-  {#if job.status === 'running' || job.status === 'cancelled'}
+  {#if job.status === 'running' || job.status === 'cancelled' || (job.status === 'failed' && !job.article)}
     <div class="wl-pipe__foot">
       {#if failure && !dialog?.open}<p class="job__failure" role="alert">{failure}</p>{/if}
       {#if job.status === 'running'}
@@ -117,7 +119,7 @@
       {:else}
         <button class="wl-btn wl-btn--secondary wl-btn--sm" type="button" onclick={again}>
           <Icon name="rotate-ccw" class="wl-icon--sm" />
-          {job.kind === 'regenerate' ? 'Regenerate' : 'Resume'}
+          {action === 'regenerate' ? 'Regenerate' : 'Resume'}
         </button>
       {/if}
     </div>

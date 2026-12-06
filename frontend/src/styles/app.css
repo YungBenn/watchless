@@ -113,6 +113,14 @@ dialog.wl-dialog::backdrop {
   background: var(--color-scrim);
 }
 
+.callout {
+  margin: 0;
+}
+
+.callout__action {
+  margin-top: var(--space-3);
+}
+
 .entry__missing {
   color: var(--color-text-muted);
 }

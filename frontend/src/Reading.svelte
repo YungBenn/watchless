@@ -4,6 +4,8 @@
   import { prefs } from './lib/prefs.svelte';
   import Lightbox from './Lightbox.svelte';
   import Icon from './Icon.svelte';
+  import Callout from './Callout.svelte';
+  import { job as jobs } from './lib/job.svelte';
 
   let { job }: { job: JobSnapshot } = $props();
 
@@ -43,6 +45,17 @@
     if (writing && following) toEnd();
     onscroll();
   });
+
+  let cutOff = $derived(job.status === 'failed' && job.error?.stage === 'write');
+  let failure = $state('');
+  async function regenerate() {
+    failure = '';
+    try {
+      await jobs.start({ videoId: job.videoId, action: 'regenerate' });
+    } catch (e) {
+      failure = e instanceof Error ? e.message : 'Could not start the job.';
+    }
+  }
 
   let copied = $state(false);
   async function copy() {
@@ -100,6 +113,23 @@
       </button>
     </div>
   </header>
+
+  {#if job.noSpeech}
+    <Callout tone="info" title="No speech in this video">
+      This Article is written from the Frames and the video's description alone.
+    </Callout>
+  {/if}
+  {#if cutOff}
+    <Callout tone="warning" title="This Article is cut off">
+      {job.error?.message} What was written is kept below. Regenerate rewrites the whole Article.
+      {#snippet action()}
+        {#if failure}<p class="job__failure" role="alert">{failure}</p>{/if}
+        <button type="button" class="wl-btn wl-btn--secondary wl-btn--sm" onclick={regenerate}>
+          <Icon name="rotate-ccw" class="wl-icon--sm" />Regenerate
+        </button>
+      {/snippet}
+    </Callout>
+  {/if}
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
   <article class="wl-prose" data-size={prefs.size} aria-busy={writing} bind:this={article} onclick={openFrame}>{@html html}</article>

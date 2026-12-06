@@ -84,8 +84,18 @@ class Library:
     def save_frames(self, video_id: str, frames: list[Frame]) -> None:
         self._write(video_id, "frames.json", json.dumps([asdict(f) for f in frames], indent=2))
 
-    def save_article(self, video_id: str, text: str) -> None:
+    def save_article(self, video_id: str, text: str, partial: bool = False) -> None:
+        """A partial Article is marked by a file next to it, set before the text and cleared after it."""
+        marker = self.entry(video_id) / "article.partial"
+        if partial:
+            marker.touch()
         self._write(video_id, "article.md", text)
+        if not partial:
+            marker.unlink(missing_ok=True)
+
+    def article(self, video_id: str) -> str:
+        file = self.root / video_id / "article.md"
+        return file.read_text(encoding="utf-8") if file.is_file() else ""
 
     def summary(self, video_id: str) -> dict[str, Any] | None:
         """Metadata plus state for one entry, or None when the Library has no such entry."""
@@ -94,8 +104,9 @@ class Library:
             return None
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
         done = self.finished(video_id)
-        # ponytail: no Partial Article marker exists yet, ticket 11 sets it.
-        state = "complete" if "write" in done else "incomplete"
+        state = "incomplete"
+        if "write" in done:
+            state = "partial" if (self.root / video_id / "article.partial").is_file() else "complete"
         return {
             "videoId": video_id,
             "title": meta["title"],
@@ -121,12 +132,11 @@ class Library:
             return None
         del entry["_added"]
         folder = self.root / video_id
-        article = folder / "article.md"
         frames = folder / "frames.json"
         transcript = folder / "transcript.json"
         return {
             **entry,
-            "article": article.read_text(encoding="utf-8") if article.is_file() else "",
+            "article": self.article(video_id),
             "frames": json.loads(frames.read_text(encoding="utf-8")) if frames.is_file() else [],
             "partial": entry["state"] == "partial",
             "visualsOnly": transcript.is_file()

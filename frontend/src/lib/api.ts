@@ -33,6 +33,7 @@ export interface JobSnapshot {
   status: 'running' | 'done' | 'failed' | 'cancelled';
   stages: Stage[];
   frames: Frame[];
+  noSpeech: boolean;
   language: string | null;
   article: string;
   error: JobError | null;
