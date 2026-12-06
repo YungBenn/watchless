@@ -6,8 +6,8 @@
 
 **Status:** ready-for-agent
 
-- [ ] The real Video source downloads a single 720p file with audio and reports progress
-- [ ] Metadata collected includes title, channel, description, chapters and duration
-- [ ] A blocked download shows a plain explanation with a next step
-- [ ] A network failure during download shows a plain explanation with a next step
-- [ ] Both error paths are covered through the API and Playwright with the fake Video source
+- [x] The real Video source downloads a single 720p file with audio and reports progress
+- [x] Metadata collected includes title, channel, description, chapters and duration
+- [x] A blocked download shows a plain explanation with a next step
+- [x] A network failure during download shows a plain explanation with a next step
+- [x] Both error paths are covered through the API and Playwright with the fake Video source
