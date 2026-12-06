@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type APIRequestContext, type Page } from './fixtures';
 
 const SECTIONS = Array.from({ length: 12 }, (_, i) => `## Part ${i + 1} [0:0${i % 10}]\n\n${'word '.repeat(150)}\n\n`);
 
@@ -110,4 +110,62 @@ test('refreshing mid-Job reconnects and catches up to the finished Article', asy
   await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
   await expect(page.locator('article.wl-prose')).toContainText('The cut to ink');
   await expect(page).toHaveTitle('Watchless');
+});
+
+/**
+ * Drops the event stream right after its first snapshot, as a flaky connection or a stopping server
+ * would, so the page keeps reconnecting. Returns how many times it tried, and a way to let the real
+ * stream through again.
+ */
+async function dropStream(page: Page, request: APIRequestContext) {
+  let snapshot: string | undefined;
+  const tries = { count: 0 };
+  const url = '**/api/jobs/current/events';
+  await page.route(url, async (route) => {
+    tries.count++;
+    snapshot ??= await (await request.get('/api/jobs/current')).text();
+    await route.fulfill({ contentType: 'text/event-stream', body: `retry: 200\nevent: snapshot\ndata: ${snapshot}\n\n` });
+  });
+  return { tries, restore: () => page.unroute(url) };
+}
+
+test('a dropped stream that missed the end of the Job catches up once, then stops', async ({ page, request }) => {
+  let streams = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/jobs/current/events')) streams++;
+  });
+  await page.goto('/');
+  const { tries, restore } = await dropStream(page, request);
+  await page.getByLabel('YouTube link').fill('https://youtu.be/slow_drop01');
+  await page.getByRole('button', { name: 'Read it' }).click();
+  await expect.poll(() => tries.count).toBeGreaterThan(1);
+  await expect(page.getByRole('heading', { name: 'Turning the video into an article' })).toBeVisible();
+
+  // The Job ends while the page is disconnected, so its last event never arrives.
+  const status = async () => ((await (await request.get('/api/jobs/current')).json()) as { status: string }).status;
+  await expect.poll(status, { timeout: 20_000 }).toBe('done');
+  await restore();
+  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
+  await expect(page.locator('article.wl-prose')).toContainText("Don't watch it. Read it.");
+
+  // The finished snapshot closes the stream: no reconnecting every few seconds.
+  const after = streams;
+  await page.waitForTimeout(4_000);
+  expect(streams).toBe(after);
+});
+
+test('a server restart mid-Job leaves the page on what the server has now', async ({ page, request }) => {
+  await page.goto('/');
+  const { tries, restore } = await dropStream(page, request);
+  await page.getByLabel('YouTube link').fill('https://youtu.be/slow_restrt');
+  await page.getByRole('button', { name: 'Read it' }).click();
+  await expect.poll(() => tries.count).toBeGreaterThan(1);
+  await expect(page.locator('.side__live')).toBeVisible();
+
+  // The server comes back without the Job: the stream is refused, and the page reads the state.
+  await request.post('/api/test/reset');
+  await restore();
+  await expect(page.locator('.wl-pipe')).toHaveCount(0);
+  await expect(page.locator('.side__live')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Read it' })).toBeVisible();
 });

@@ -81,3 +81,25 @@ test('one Job at a time, cancel keeps finished Stages, then Resume and Regenerat
   await expect(page.locator('article.wl-prose h1')).toHaveText('How scene changes become Frames');
   await expect(page.locator('article.wl-prose')).toContainText("Don't watch it. Read it.");
 });
+
+test('a cancel that comes too late still shows how the Job ended', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByLabel('YouTube link').fill('https://youtu.be/slow_late01');
+  await page.getByRole('button', { name: 'Read it' }).click();
+  await expect(step(page, 'write')).toHaveClass(/is-running/);
+
+  // The Job finishes before the cancel reaches the server, which answers 404.
+  await page.route('**/api/jobs/current', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    const status = async () => ((await (await request.get('/api/jobs/current')).json()) as { status: string }).status;
+    await expect.poll(status, LONG).toBe('done');
+    await route.continue();
+  });
+  await page.locator('.wl-pipe').getByRole('button', { name: 'Cancel' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel this job?' });
+  await dialog.getByRole('button', { name: 'Cancel job' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('No video is processing', LONG);
+  await dialog.getByRole('button', { name: 'Keep going' }).click();
+  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
+  await expect(page.locator('article.wl-prose')).toContainText("Don't watch it. Read it.");
+});

@@ -36,10 +36,15 @@ class JobStore {
     this.#follow();
   }
 
-  /** Resolves once the Job has stopped; the Stages it finished stay in the Library. */
+  /** Resolves once the Job has stopped; the Stages it finished stay in the Library. Even when the
+   * cancel fails (the Job had already ended), the page shows the server's state afterwards. */
   async cancel() {
-    this.#source?.close();
-    this.current = await cancelJob();
+    try {
+      await cancelJob();
+    } finally {
+      this.#source?.close();
+      this.current = await getCurrentJob();
+    }
   }
 
   #stage(name: Stage['name']) {
@@ -49,10 +54,23 @@ class JobStore {
   #follow() {
     this.#source?.close();
     const source = (this.#source = new EventSource('/api/jobs/current/events'));
+    // Only events the server sent carry data; a dropped connection fires a bare "error" event.
     const on = <T>(event: string, handle: (data: T) => void) =>
-      source.addEventListener(event, (e) => handle(JSON.parse((e as MessageEvent<string>).data)));
+      source.addEventListener(event, (e) => {
+        if (e instanceof MessageEvent) handle(JSON.parse(e.data as string));
+      });
+    source.addEventListener('error', (e) => {
+      // The browser reconnects by itself unless the server refused, e.g. it restarted and has no
+      // Job any more: then read what is there now.
+      if (!(e instanceof MessageEvent) && source.readyState === EventSource.CLOSED && this.#source === source)
+        this.load().catch(() => {});
+    });
 
-    on<JobSnapshot>('snapshot', (job) => (this.current = job));
+    // A reconnect that missed the Job's end gets a finished snapshot: stop following there.
+    on<JobSnapshot>('snapshot', (job) => {
+      this.current = job;
+      if (job.status !== 'running') source.close();
+    });
     on<{ stage: Stage['name']; status: Stage['status'] }>('stage', (e) => {
       this.#stage(e.stage).status = e.status;
     });

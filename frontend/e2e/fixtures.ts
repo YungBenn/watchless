@@ -1,6 +1,6 @@
 import { test as base } from '@playwright/test';
 
-export { expect, type Page } from '@playwright/test';
+export { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 /** The second fake-backed server, started without Anthropic credentials (see playwright.config.ts). */
 export const noKeysURL = `http://127.0.0.1:${Number(process.env.WATCHLESS_E2E_PORT) + 1}`;
