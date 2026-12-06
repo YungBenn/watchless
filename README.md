@@ -19,4 +19,8 @@ Settings, read once when the server starts:
 - `PORT=8800` (`WATCHLESS_PORT`) changes the port, default 8765.
 - `WATCHLESS_LIBRARY` moves the Library, default `library/` in the repo.
 
+Writing the Article needs Anthropic API credentials: run `ant auth login`, or set `ANTHROPIC_API_KEY` before `make run`. The page shows these commands when credentials are missing.
+
+The fake Writer streams a canned Article. Video id `writeRefuse` makes it refuse partway and `writeFailed` makes it fail partway; `WATCHLESS_FAKE_CREDENTIALS=missing` makes the credentials missing.
+
 Tests run the real server with the fake adapters: `backend/tests` goes through the HTTP API and the event stream, `frontend/e2e` drives the page with Playwright. The fixture video the fakes return is `backend/src/watchless/fixtures/video.mp4`.

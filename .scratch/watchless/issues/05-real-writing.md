@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-- [ ] The real Writer uses `claude-opus-5-5` via the Anthropic Python SDK with streaming, adaptive thinking, effort `high`, up to 128K output tokens and the server-side refusal fallback
-- [ ] The prompt encodes every rule in the spec (no compressing, chapters, Article language, timestamp format, Frame markers)
-- [ ] The Writer receives metadata, the Transcript, Frames with timestamps and indexes, and the visuals-only flag
-- [ ] `GET /api/health` reports missing credentials and the page shows the setup command
-- [ ] Refusal, failure partway and missing credentials surface as typed errors in the Job's events
-- [ ] The fake Writer supports a canned Article, a refusal and a failure partway
+- [x] The real Writer uses `claude-opus-5-5` via the Anthropic Python SDK with streaming, adaptive thinking, effort `high`, up to 128K output tokens and the server-side refusal fallback
+- [x] The prompt encodes every rule in the spec (no compressing, chapters, Article language, timestamp format, Frame markers)
+- [x] The Writer receives metadata, the Transcript, Frames with timestamps and indexes, and the visuals-only flag
+- [x] `GET /api/health` reports missing credentials and the page shows the setup command
+- [x] Refusal, failure partway and missing credentials surface as typed errors in the Job's events
+- [x] The fake Writer supports a canned Article, a refusal and a failure partway

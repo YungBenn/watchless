@@ -96,3 +96,98 @@
     line-height: 44px;
   }
 }
+
+/* ---------- Inline Frames and the lightbox ---------- */
+button.wl-figure__frame { display: block; width: 100%; padding: 0; cursor: zoom-in; font: inherit; color: inherit; }
+button.wl-figure__frame:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.wl-lightbox { border: 0; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; }
+.wl-lightbox[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); }
+.wl-lightbox::backdrop { background: var(--color-scrim); backdrop-filter: blur(6px); }
+.wl-lightbox img { max-width: min(94vw, 1024px); max-height: calc(100vh - 96px); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); background: var(--color-surface-sunken); }
+.wl-lightbox__bar { display: flex; align-items: center; gap: var(--space-3); }
+.wl-lightbox__caption { font-family: var(--font-ui); font-size: 13px; line-height: 18px; color: #fff; min-width: 220px; text-align: center; }
+
+/* Missing Anthropic credentials: a left-aligned card with copyable commands (UI/UX canvas, Errors). */
+.setup {
+  align-items: flex-start;
+  text-align: left;
+  gap: 14px;
+  padding: 28px;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-raised);
+  border: var(--border-hairline) solid var(--color-border);
+}
+
+.setup__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-info-subtle);
+  color: var(--color-info);
+}
+
+.setup__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setup__title {
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.setup__body {
+  font-size: 14px;
+  line-height: 21px;
+  max-width: 52ch;
+}
+
+.setup__commands {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.setup__caption {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-subtle);
+}
+
+.setup__caption--more {
+  margin-top: 6px;
+}
+
+.setup__cmd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-code-bg);
+  border: var(--border-hairline) solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.setup__cmd code {
+  font: inherit;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setup__prompt {
+  color: var(--color-text-subtle);
+}
+
+.setup__actions {
+  justify-content: flex-start;
+  margin-top: 0;
+}

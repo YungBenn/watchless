@@ -1,4 +1,4 @@
-import { getCurrentJob, startJob, type JobError, type JobSnapshot, type Stage } from './api';
+import { getCurrentJob, startJob, type Frame, type JobError, type JobSnapshot, type Stage } from './api';
 
 /** The current Job, kept live from the server's event stream. */
 class JobStore {
@@ -32,6 +32,7 @@ class JobStore {
     on<{ stage: Stage['name']; progress: number }>('progress', (e) => {
       this.#stage(e.stage).progress = e.progress;
     });
+    on<Frame[]>('frames', (frames) => (this.current!.frames = frames));
     on<{ text: string }>('article', (e) => (this.current!.article += e.text));
     on('done', () => {
       this.current!.status = 'done';
