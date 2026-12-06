@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test';
+
+test('the Library lists, searches, opens and deletes entries', async ({ page }) => {
+  await page.goto('/');
+  const side = page.getByRole('complementary', { name: 'Library' });
+  const items = side.locator('.wl-lib-item');
+  const before = await items.count();
+
+  await page.getByLabel('YouTube link').fill('https://youtu.be/lib_entry_1');
+  await page.getByRole('button', { name: 'Read it' }).click();
+  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
+
+  // The new entry is listed, complete, with its title and channel.
+  await expect(items).toHaveCount(before + 1);
+  const entry = items.first();
+  await expect(entry).toContainText('How scene changes become Frames');
+  await expect(entry).toContainText('Watchless Fixtures');
+  await expect(entry).toContainText('Complete');
+
+  // Search by title or channel.
+  const search = side.getByLabel('Search the Library');
+  await search.fill('zzz nothing');
+  await expect(side.getByText('No matching videos')).toBeVisible();
+  await search.fill('fixtures');
+  await expect(items).toHaveCount(before + 1);
+  await search.fill('SCENE CHANGES');
+  await expect(items).toHaveCount(before + 1);
+  await search.fill('');
+
+  // Opening a complete entry shows its Article straight away, without a Job.
+  await side.getByRole('button', { name: 'New video' }).click();
+  await expect(page.locator('.wl-pipe')).toHaveCount(1); // the finished Job stays readable
+  await entry.click();
+  await expect(entry).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.wl-pipe')).toHaveCount(0);
+  await expect(page.locator('article.wl-prose').getByRole('heading', { level: 1 })).toHaveText(
+    'How scene changes become Frames',
+  );
+
+  // A Video already in the Library offers "Open article" instead of processing again.
+  await page.getByLabel('YouTube link').fill('https://youtu.be/lib_entry_1');
+  await expect(page.getByRole('button', { name: 'Open article' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read it' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open article' }).click();
+  await expect(page.locator('article.wl-prose')).toBeVisible();
+  await expect(page.locator('.wl-pipe')).toHaveCount(0);
+  await expect(page.getByLabel('YouTube link')).toHaveValue('');
+
+  // Deleting asks first; Cancel keeps the entry, Delete removes it.
+  await entry.hover();
+  await side.getByRole('button', { name: /^Delete / }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Delete this entry?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(items).toHaveCount(before + 1);
+
+  await entry.hover();
+  await side.getByRole('button', { name: /^Delete / }).first().click();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(items).toHaveCount(before);
+  await expect(page.locator('article.wl-prose')).toHaveCount(0);
+
+  const gone = await page.request.get('/api/library/lib_entry_1');
+  expect(gone.status()).toBe(404);
+});

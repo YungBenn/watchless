@@ -57,6 +57,7 @@ def test_preview_returns_metadata(client: httpx.Client) -> None:
         "duration": 6,
         "thumbnail": body["thumbnail"],
         "estimate": None,
+        "library": None,
     }
     assert body["thumbnail"]
 

@@ -45,6 +45,7 @@ export interface Preview {
   duration: number;
   thumbnail: string;
   estimate: { minutes: number; costUsd: number } | null;
+  library: { state: EntryState } | null;
 }
 
 export const getPreview = (url: string, signal: AbortSignal) =>
@@ -60,3 +61,34 @@ export const startJob = (url: string) =>
 export const getCurrentJob = () => request<JobSnapshot | null>('/api/jobs/current');
 
 export const getHealth = () => request<{ anthropicCredentials: boolean }>('/api/health');
+
+export type EntryState = 'incomplete' | 'partial' | 'complete';
+
+export interface LibraryEntry {
+  videoId: string;
+  title: string;
+  channel: string;
+  duration: number;
+  thumbnail: string;
+  state: EntryState;
+  active: boolean;
+}
+
+export interface LibraryDetail extends LibraryEntry {
+  article: string;
+  frames: { time: number; file: string }[];
+  partial: boolean;
+  visualsOnly: boolean;
+}
+
+export const getLibrary = (q: string) => request<LibraryEntry[]>(`/api/library?q=${encodeURIComponent(q)}`);
+
+export const getEntry = (videoId: string) => request<LibraryDetail>(`/api/library/${videoId}`);
+
+export async function deleteEntry(videoId: string): Promise<void> {
+  const response = await fetch(`/api/library/${videoId}`, { method: 'DELETE' });
+  if (!response.ok) {
+    const body = await response.json();
+    throw new ApiError(body.error?.code ?? 'failed', body.error?.message ?? response.statusText);
+  }
+}

@@ -1,6 +1,7 @@
 """Library store: one folder per Video, keyed by video id. Disk is the only truth."""
 
 import json
+import shutil
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,56 @@ class Library:
 
     def save_article(self, video_id: str, text: str) -> None:
         self._write(video_id, "article.md", text)
+
+    def summary(self, video_id: str) -> dict[str, Any] | None:
+        """Metadata plus state for one entry, or None when the Library has no such entry."""
+        meta_file = self.root / video_id / "meta.json"
+        if not meta_file.is_file():
+            return None
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        state = "complete" if (self.root / video_id / "article.md").is_file() else "incomplete"
+        return {
+            "videoId": video_id,
+            "title": meta["title"],
+            "channel": meta["channel"],
+            "duration": meta["duration"],
+            "thumbnail": meta["thumbnail"],
+            "state": state,
+            "_added": meta_file.stat().st_mtime_ns,
+        }
+
+    def list(self, q: str = "") -> list[dict[str, Any]]:
+        """Entries newest first, filtered by title or channel."""
+        found = [s for d in self.root.glob("*") if d.is_dir() and (s := self.summary(d.name))]
+        needle = q.strip().casefold()
+        found = [s for s in found if needle in f"{s['title']}\n{s['channel']}".casefold()]
+        found.sort(key=lambda s: s["_added"], reverse=True)
+        return [{k: v for k, v in s.items() if k != "_added"} for s in found]
+
+    def read(self, video_id: str) -> dict[str, Any] | None:
+        entry = self.summary(video_id)
+        if entry is None:
+            return None
+        del entry["_added"]
+        folder = self.root / video_id
+        article = folder / "article.md"
+        frames = folder / "frames.json"
+        transcript = folder / "transcript.json"
+        return {
+            **entry,
+            "article": article.read_text(encoding="utf-8") if article.is_file() else "",
+            "frames": json.loads(frames.read_text(encoding="utf-8")) if frames.is_file() else [],
+            # ponytail: no Partial Article marker exists yet, ticket 11 sets it.
+            "partial": False,
+            "visualsOnly": transcript.is_file()
+            and not json.loads(transcript.read_text(encoding="utf-8"))["segments"],
+        }
+
+    def delete(self, video_id: str) -> bool:
+        if not (self.root / video_id / "meta.json").is_file():
+            return False
+        shutil.rmtree(self.root / video_id)
+        return True
 
     def delete_video(self, video_id: str) -> None:
         for video in self.entry(video_id).glob("video.*"):

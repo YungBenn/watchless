@@ -1,19 +1,123 @@
 /* App layout on top of the design system. Components keep their wl- classes. */
 
-.app {
-  min-height: 100vh;
+/* Sidebar: new-video button, search, then the Library list (.wl-lib-item from the design system). */
+.side {
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
+  background: var(--color-bg);
+  position: sticky;
+  top: var(--layout-header);
+  height: calc(100vh - var(--layout-header));
 }
 
-/* .wl-app sizes its header with a grid row; this layout has no sidebar, so size it here. */
-.app > .wl-app__header {
-  height: var(--layout-header);
-  flex: none;
+.side__new {
+  width: 100%;
+  justify-content: center;
+}
+
+.side__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 var(--space-3);
+  border: var(--border-hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-subtle);
+}
+
+.side__search:focus-within {
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.side__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.side__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.side__row {
+  position: relative;
+}
+
+.side__row .wl-lib-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+.side__row .wl-lib-item:hover,
+.side__row .wl-lib-item:focus-visible {
+  background: var(--color-hover);
+}
+
+.side__row .wl-lib-item[aria-current='page'] {
+  background: var(--color-active);
+}
+
+.side__row .wl-lib-item > span:last-child {
+  min-width: 0;
+}
+
+.side__row .wl-lib-item__title,
+.side__row .wl-lib-item__meta {
+  display: block;
+}
+
+.side__row .wl-lib-item__meta {
+  display: flex;
+}
+
+.side__delete {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  opacity: 0;
+}
+
+.side__row:hover .side__delete,
+.side__row:focus-within .side__delete {
+  opacity: 1;
+}
+
+.side__empty {
+  padding: var(--space-3);
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+dialog.wl-dialog {
+  margin: auto;
+  color: var(--color-text);
+}
+
+dialog.wl-dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.entry__missing {
+  color: var(--color-text-muted);
 }
 
 .app__main {
-  flex: 1;
   background: var(--color-surface);
   padding: var(--space-12) var(--layout-gutter) var(--space-20);
 }

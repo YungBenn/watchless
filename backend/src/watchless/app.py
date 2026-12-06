@@ -24,7 +24,8 @@ class StartJob(BaseModel):
 
 
 def create_app(library: Path, adapters: str, static: Path | None = None) -> FastAPI:
-    runner = JobRunner(Library(library), select_adapters(adapters))
+    store = Library(library)
+    runner = JobRunner(store, select_adapters(adapters))
     app = FastAPI(title="Watchless")
 
     @app.exception_handler(WatchlessError)
@@ -53,7 +54,34 @@ def create_app(library: Path, adapters: str, static: Path | None = None) -> Fast
             "duration": meta.duration,
             "thumbnail": meta.thumbnail,
             "estimate": long_video_estimate(meta.duration),
+            "library": {"state": entry["state"]} if (entry := store.summary(video_id)) else None,
         }
+
+    def valid_id(video_id: str) -> bool:
+        return parse_video_id(f"youtu.be/{video_id}") == video_id
+
+    def active(video_id: str) -> bool:
+        return runner.job is not None and runner.job.status == "running" and runner.job.video_id == video_id
+
+    @app.get("/api/library")
+    async def list_library(q: str = "") -> list[dict[str, Any]]:
+        return [{**e, "active": active(e["videoId"])} for e in store.list(q)]
+
+    @app.get("/api/library/{video_id}")
+    async def get_entry(video_id: str) -> dict[str, Any]:
+        entry = store.read(video_id) if valid_id(video_id) else None
+        if entry is None:
+            raise WatchlessError("not_found", "That video isn't in the Library", 404)
+        return {**entry, "active": active(video_id)}
+
+    @app.delete("/api/library/{video_id}", status_code=204)
+    async def delete_entry(video_id: str) -> None:
+        if active(video_id):
+            raise WatchlessError("busy", "This video is processing right now", 409)
+        if not valid_id(video_id) or not store.delete(video_id):
+            raise WatchlessError("not_found", "That video isn't in the Library", 404)
+        if runner.job and runner.job.video_id == video_id:
+            runner.job = None  # the finished Job's Article is gone with its entry
 
     @app.post("/api/jobs", status_code=202)
     async def start_job(body: StartJob) -> dict[str, Any]:
