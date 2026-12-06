@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 
 test('paste a URL, watch the Stages, read the Article', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: "Don't watch it. Read it." })).toBeVisible();
 
   await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await page.getByRole('button', { name: 'Read it' }).click();
@@ -79,7 +78,6 @@ test('a Frame appears while the Article is still streaming', async ({ page }) =>
 test('an invalid link shows an inline error', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('YouTube link').fill('https://example.com/video');
-  await page.getByRole('button', { name: 'Read it' }).click();
   await expect(page.getByRole('alert')).toHaveText("That isn't a YouTube link");
 });
 

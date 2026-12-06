@@ -6,12 +6,12 @@
 
 **Status:** ready-for-agent
 
-- [ ] `youtube.com/watch`, `youtu.be`, Shorts, and links with timestamps or playlist parameters all resolve to the same video id
-- [ ] Non-YouTube or malformed links show an inline invalid-URL error
-- [ ] `Cmd+V` anywhere on the page fills the input and triggers the preview
-- [ ] `GET /api/preview?url=` returns video id, title, channel, duration and thumbnail via the Video source
-- [ ] The real Video source fetches metadata with `yt-dlp`; the fake supports each case for tests
-- [ ] Private, age-restricted, region-locked, members-only and deleted Videos show a plain inline explanation
-- [ ] A live stream still in progress is refused with an explanation
-- [ ] Videos over 3 hours show estimated processing time and cost, and can still be submitted
-- [ ] Each case is covered through the API and Playwright with the fake Video source
+- [x] `youtube.com/watch`, `youtu.be`, Shorts, and links with timestamps or playlist parameters all resolve to the same video id
+- [x] Non-YouTube or malformed links show an inline invalid-URL error
+- [x] `Cmd+V` anywhere on the page fills the input and triggers the preview
+- [x] `GET /api/preview?url=` returns video id, title, channel, duration and thumbnail via the Video source
+- [x] The real Video source fetches metadata with `yt-dlp`; the fake supports each case for tests
+- [x] Private, age-restricted, region-locked, members-only and deleted Videos show a plain inline explanation
+- [x] A live stream still in progress is refused with an explanation
+- [x] Videos over 3 hours show estimated processing time and cost, and can still be submitted
+- [x] Each case is covered through the API and Playwright with the fake Video source

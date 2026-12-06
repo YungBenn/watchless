@@ -7,7 +7,20 @@ import { defineConfig, devices } from '@playwright/test';
 // the environment the workers inherit. `make gate` passes a free port; this is the fallback.
 process.env.WATCHLESS_E2E_PORT ??= String(20000 + Math.floor(Math.random() * 20000));
 process.env.WATCHLESS_E2E_LIBRARY ??= mkdtempSync(join(tmpdir(), 'watchless-e2e-'));
+process.env.WATCHLESS_E2E_NOKEYS_LIBRARY ??= mkdtempSync(join(tmpdir(), 'watchless-e2e-nokeys-'));
 const port = process.env.WATCHLESS_E2E_PORT;
+const server = (serverPort: string, library: string, env: Record<string, string> = {}) => ({
+  command: 'uv run --project ../backend watchless',
+  url: `http://127.0.0.1:${serverPort}/api/jobs/current`,
+  reuseExistingServer: false,
+  env: {
+    WATCHLESS_ADAPTERS: 'fake',
+    WATCHLESS_PORT: serverPort,
+    WATCHLESS_LIBRARY: library,
+    WATCHLESS_STATIC: resolve('dist'),
+    ...env,
+  },
+});
 
 export default defineConfig({
   testDir: 'e2e',
@@ -17,15 +30,11 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: 'uv run --project ../backend watchless',
-    url: `http://127.0.0.1:${port}/api/jobs/current`,
-    reuseExistingServer: false,
-    env: {
-      WATCHLESS_ADAPTERS: 'fake',
-      WATCHLESS_PORT: port,
-      WATCHLESS_LIBRARY: process.env.WATCHLESS_E2E_LIBRARY,
-      WATCHLESS_STATIC: resolve('dist'),
-    },
-  },
+  webServer: [
+    server(port, process.env.WATCHLESS_E2E_LIBRARY),
+    // A second server, on the next port, without Anthropic credentials.
+    server(String(Number(port) + 1), process.env.WATCHLESS_E2E_NOKEYS_LIBRARY, {
+      WATCHLESS_FAKE_CREDENTIALS: 'missing',
+    }),
+  ],
 });

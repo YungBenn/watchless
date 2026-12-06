@@ -1,24 +1,54 @@
 """Writer: streams the Article for a Video (outside boundary)."""
 
+import base64
+import os
 import re
 import time
 from collections.abc import Iterator
-from typing import Protocol
+from pathlib import Path
+from typing import Any, Protocol
 
+import anthropic
+from anthropic.types.beta import BetaContentBlockParam
+
+from watchless.errors import WatchlessError
 from watchless.frames import Frame
 from watchless.transcriber import Transcript
 from watchless.video_source import Metadata
 
+MODEL = "claude-opus-5-5"
+
+
+def missing_credentials() -> WatchlessError:
+    return WatchlessError(
+        "missing_credentials",
+        "Writing needs Anthropic API credentials. Run ant auth login, "
+        "or set ANTHROPIC_API_KEY and restart Watchless.",
+    )
+
+
+def refused() -> WatchlessError:
+    return WatchlessError("refused", "Claude declined to write an article about this video.")
+
+
+def failed_partway(why: str) -> WatchlessError:
+    return WatchlessError("failed_partway", f"Writing stopped partway: {why}")
+
 
 class Writer(Protocol):
+    def has_credentials(self) -> bool:
+        """Whether writing can start, checked before it does."""
+        ...
+
     def write(
         self,
         meta: Metadata,
         transcript: Transcript | None,
         frames: list[Frame],
+        frames_dir: Path,
         visuals_only: bool,
     ) -> Iterator[str]:
-        """Yields Article Markdown in chunks as it is written."""
+        """Yields Article Markdown in chunks as it is written. Fails with a typed WatchlessError."""
         ...
 
 
@@ -52,26 +82,139 @@ And it ends on paper [0:04], the third and last Frame.
 
 
 class FakeWriter:
+    """Streams FAKE_ARTICLE. Video id writeRefuse refuses and writeFailed fails, both partway.
+    WATCHLESS_FAKE_CREDENTIALS=missing makes the credentials missing."""
+
+    def has_credentials(self) -> bool:
+        return os.environ.get("WATCHLESS_FAKE_CREDENTIALS") != "missing"
+
     def write(
         self,
         meta: Metadata,
         transcript: Transcript | None,
         frames: list[Frame],
+        frames_dir: Path,
         visuals_only: bool,
     ) -> Iterator[str]:
-        for chunk in re.findall(r"\S+\s*", FAKE_ARTICLE):
+        if not self.has_credentials():
+            raise missing_credentials()
+        for n, chunk in enumerate(re.findall(r"\S+\s*", FAKE_ARTICLE)):
+            if n == 20 and meta.id == "writeRefuse":
+                raise refused()
+            if n == 20 and meta.id == "writeFailed":
+                raise failed_partway("the connection to Claude closed.")
             time.sleep(0.01)
             yield chunk
 
 
+SYSTEM_PROMPT = """You turn a YouTube video into an article that someone reads instead of watching the video. You get the video's metadata, its transcript with timestamps, and Frames: still images taken at each scene change, numbered and timestamped.
+
+Rules for the article:
+
+1. Keep everything. Write a complete, section-by-section article that keeps every point, argument, example, step, number, name, quote and caveat from the video. Do not summarize or compress: someone who reads the article must learn everything someone who watched the video would. The article is as long as the content needs. Leave out only filler such as greetings, sponsor reads and requests to like or subscribe.
+2. Sections. Start with a single "# " heading for the article. If the metadata lists chapters, write one "## " section per chapter, in the same order, titled after the chapter. Without chapters, make "## " sections that follow the video's own topic changes. Use "### " headings, lists, tables, block quotes and code blocks inside sections where they make the content clearer.
+3. Language. Write the whole article, headings included, in the language most of the transcript is spoken in, even when the title or description is in another language. Keep names, code and quoted on-screen text as they are. With no transcript, use the language of the title and the text on screen.
+4. Timestamps. Mark where each point is made in the video with a timestamp in square brackets: [m:ss] for times under one hour, such as [4:05], and [h:mm:ss] from one hour on, such as [1:02:09]. Put the start time on each "## " heading, as in "## Setting up the project [3:12]", and add timestamps in the text for the main points. Use only times that exist in the video.
+5. Frames. Place a Frame's marker, such as [[F3]] for Frame 3, on a line of its own right after the paragraph that discusses what the Frame shows. Use each marker at most once, keep them in time order, and never invent a number. Place every Frame that shows something useful, such as a slide, diagram, chart, code, a demo step or a product; leave out only Frames that show nothing, such as black screens, blurred transitions or near-copies of another Frame. Write out what a Frame shows that matters to the content, such as the code or numbers on a slide, because the reader may not look at every image.
+
+Write the article as an article, not as notes about a video: do not mention "the transcript" or "the Frames", and do not add a preamble or closing remarks of your own. Reply with the Markdown article only."""
+
+
+def stamp(seconds: float) -> str:
+    """Seconds as m:ss under an hour, else h:mm:ss."""
+    total = int(seconds)
+    h, rest = divmod(total, 3600)
+    m, s = divmod(rest, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def build_request(
+    meta: Metadata,
+    transcript: Transcript | None,
+    frames: list[Frame],
+    frames_dir: Path,
+    visuals_only: bool,
+) -> dict[str, Any]:
+    """The Messages API request for one Article: everything the Writer sends to Claude."""
+    chapters = "\n".join(f"[{stamp(c.start)}] {c.title}" for c in meta.chapters) or "(none)"
+    about = (
+        f"<metadata>\nTitle: {meta.title}\nChannel: {meta.channel}\n"
+        f"Duration: {stamp(meta.duration)}\nChapters:\n{chapters}\n"
+        f"Description:\n{meta.description}\n</metadata>"
+    )
+    if visuals_only or transcript is None:
+        spoken = (
+            "<transcript>\n(none)\n</transcript>\n\n"
+            "This video has no speech. Write the article from the Frames and the metadata alone."
+        )
+    else:
+        lines = "\n".join(f"[{stamp(s.start)}] {s.text.strip()}" for s in transcript.segments)
+        spoken = f"<transcript>\n{lines}\n</transcript>"
+
+    content: list[BetaContentBlockParam] = [{"type": "text", "text": f"{about}\n\n{spoken}"}]
+    # ponytail: every Frame goes inline as base64 (150 Frames at 1024 px is roughly 15 MB, under
+    # the 32 MB request limit); upload them with the Files API if Frames grow past that.
+    for frame in frames:
+        data = base64.b64encode((frames_dir / frame.file).read_bytes()).decode()
+        content.append({"type": "text", "text": f"Frame [[F{frame.index}]] at [{stamp(frame.time)}]"})
+        content.append(
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}}
+        )
+    content.append({"type": "text", "text": "Write the article now, following every rule."})
+
+    return {
+        "model": MODEL,
+        "max_tokens": 128_000,
+        "thinking": {"type": "adaptive"},
+        "output_config": {"effort": "high"},
+        "betas": ["server-side-fallback-2026-07-01"],
+        "fallbacks": "default",
+        "system": SYSTEM_PROMPT,
+        "messages": [{"role": "user", "content": content}],
+    }
+
+
 class RealWriter:
-    """Claude Opus 5.5. Lands in ticket 05."""
+    """Claude Opus 5.5 through the Anthropic SDK, streaming."""
+
+    def has_credentials(self) -> bool:
+        # A new client each time, so a later `ant auth login` or env change is seen.
+        client = anthropic.Anthropic()
+        return not (client.api_key is None and client.auth_token is None and client.credentials is None)
 
     def write(
         self,
         meta: Metadata,
         transcript: Transcript | None,
         frames: list[Frame],
+        frames_dir: Path,
         visuals_only: bool,
     ) -> Iterator[str]:
-        raise NotImplementedError("The Claude Writer is not built yet")
+        if not self.has_credentials():
+            raise missing_credentials()
+        request = build_request(meta, transcript, frames, frames_dir, visuals_only)
+        wrote = False
+        try:
+            with anthropic.Anthropic().beta.messages.stream(**request) as stream:
+                for text in stream.text_stream:
+                    wrote = True
+                    yield text
+                message = stream.get_final_message()
+        except anthropic.AuthenticationError as exc:
+            raise WatchlessError(
+                "missing_credentials",
+                "Anthropic didn't accept the credentials. Run ant auth login, "
+                "or set a valid ANTHROPIC_API_KEY and restart Watchless.",
+            ) from exc
+        except anthropic.APIConnectionError as exc:
+            raise WatchlessError(
+                "network", "Couldn't reach Anthropic. Check the internet connection and try again."
+            ) from exc
+        except anthropic.APIError as exc:
+            if wrote:
+                raise failed_partway(exc.message) from exc
+            raise WatchlessError("failed", f"Claude couldn't start writing: {exc.message}") from exc
+        if message.stop_reason == "refusal":
+            raise refused()
+        if message.stop_reason == "max_tokens":
+            raise failed_partway("the article reached the 128K token output limit.")
