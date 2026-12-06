@@ -29,10 +29,18 @@ test('a finished Article reads comfortably: timestamps, contents, progress, head
   // The table of contents highlights the current section as the page scrolls.
   const toc = page.getByRole('navigation', { name: 'Table of contents' });
   await expect(toc.getByRole('link')).toHaveText(['The ember slide', 'The cut to ink', 'Ending on paper']);
-  const right = await toc.evaluate((el) => el.getBoundingClientRect().right);
-  expect(right).toBeLessThanOrEqual(1600);
-  // Without room beside the column and the open sidebar, the contents hide instead of being cut off.
-  await page.setViewportSize({ width: 1280, height: 400 });
+  // Beside the open sidebar on laptop widths the contents stay, clear of the Article and the
+  // window edge, and the Article keeps a comfortable measure. Narrower windows hide them.
+  await expect(page.locator('.wl-app')).toHaveAttribute('data-sidebar', 'open');
+  for (const width of [1280, 1440, 1512, 1600]) {
+    await page.setViewportSize({ width, height: 400 });
+    await expect(toc).toBeVisible();
+    const [text, contents] = await Promise.all([article.boundingBox(), toc.boundingBox()]);
+    expect(contents!.x).toBeGreaterThanOrEqual(text!.x + text!.width + 24);
+    expect(contents!.x + contents!.width).toBeLessThanOrEqual(width - 24);
+    expect(text!.width).toBeGreaterThanOrEqual(700);
+  }
+  await page.setViewportSize({ width: 1200, height: 400 });
   await expect(toc).toBeHidden();
   await page.setViewportSize({ width: 1600, height: 400 });
   const bar = page.getByRole('progressbar', { name: 'Reading progress' });

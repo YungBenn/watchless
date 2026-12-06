@@ -329,14 +329,18 @@ button.wl-figure__frame:focus-visible { outline: 2px solid var(--color-accent); 
 @media (max-width: 640px) { .reading__head { grid-template-columns: 1fr; } .reading__head .wl-vh__actions { flex-wrap: wrap; } }
 .reading__progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: calc(var(--z-sticky) + 1); }
 .reading__progress div { height: 100%; background: var(--color-accent); }
-/* The table of contents sits beside the column, and is hidden when there is no room for it. */
+/* The table of contents sits beside the column, and is hidden on narrow windows. Where the centred
+   column leaves it too little room, as beside the open sidebar, the column moves left, then narrows. */
 .reading__toc { display: none; }
 @media (min-width: 1240px) {
   .reading__toc { display: block; position: absolute; top: 0; bottom: 0; left: calc(100% + var(--space-6)); width: 200px; }
   .reading__toc .wl-toc { position: sticky; top: calc(var(--layout-header) + var(--space-6)); width: 200px; }
+  .app__column:has(.reading__toc) {
+    --toc-room: calc(200px + var(--space-6));
+    max-width: min(var(--layout-content), 100% - var(--toc-room));
+    margin-left: max(0px, min((100% - var(--layout-content)) / 2, 100% - var(--layout-content) - var(--toc-room)));
+  }
 }
-/* With the sidebar open the column has 288px less room. */
-@media (max-width: 1527px) { .wl-app[data-sidebar='open'] .reading__toc { display: none; } }
 
 /* ---------- Header controls, sidebar toggle and drawer, shortcut sheet ---------- */
 .skip { position: absolute; left: var(--space-2); top: -100px; z-index: calc(var(--z-overlay) + 1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-text); }
