@@ -1,4 +1,12 @@
 export type StageName = 'download' | 'transcribe' | 'frames' | 'write';
+/** How each Stage is named in the page. */
+export const STAGE_LABELS: Record<StageName, string> = {
+  download: 'Download',
+  transcribe: 'Transcribe',
+  frames: 'Analyze screens',
+  write: 'Write article',
+};
+
 export type StageStatus = 'waiting' | 'running' | 'done' | 'failed';
 
 export interface Stage {
@@ -22,7 +30,7 @@ export interface Frame {
 export interface JobSnapshot {
   videoId: string;
   kind: 'new' | 'resume' | 'regenerate';
-  status: 'running' | 'done' | 'failed';
+  status: 'running' | 'done' | 'failed' | 'cancelled';
   stages: Stage[];
   frames: Frame[];
   article: string;
@@ -52,18 +60,23 @@ export interface Preview {
   duration: number;
   thumbnail: string;
   estimate: { minutes: number; costUsd: number } | null;
-  library: { state: EntryState } | null;
+  library: { state: EntryState; nextStage: StageName | null } | null;
 }
 
 export const getPreview = (url: string, signal: AbortSignal) =>
   request<Preview>(`/api/preview?url=${encodeURIComponent(url)}`, { signal });
 
-export const startJob = (url: string) =>
+/** A new Video by its link, or Resume or Regenerate for a Library entry. */
+export type StartJob = { url: string } | { videoId: string; action: 'resume' | 'regenerate' };
+
+export const startJob = (body: StartJob) =>
   request<JobSnapshot>('/api/jobs', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify(body),
   });
+
+export const cancelJob = () => request<JobSnapshot>('/api/jobs/current', { method: 'DELETE' });
 
 export const getCurrentJob = () => request<JobSnapshot | null>('/api/jobs/current');
 
@@ -78,6 +91,8 @@ export interface LibraryEntry {
   duration: number;
   thumbnail: string;
   state: EntryState;
+  /** The first Stage whose output is not on disk, null once the Article exists. */
+  nextStage: StageName | null;
   active: boolean;
 }
 

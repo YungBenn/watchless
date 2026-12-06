@@ -21,7 +21,7 @@ Settings, read once when the server starts:
 
 Writing the Article needs Anthropic API credentials: run `ant auth login`, or set `ANTHROPIC_API_KEY` before `make run`. The page shows these commands when credentials are missing.
 
-The fake Writer streams a canned Article. Video id `writeRefuse` makes it refuse partway and `writeFailed` makes it fail partway; `WATCHLESS_FAKE_CREDENTIALS=missing` makes the credentials missing.
+The fake Writer streams a canned Article. Video id `writeRefuse` makes it refuse partway and `writeFailed` makes it fail partway, and ids starting with `slow` stream slowly enough to cancel; `WATCHLESS_FAKE_CREDENTIALS=missing` makes the credentials missing.
 
 Tests run the real server with the fake adapters: `backend/tests` goes through the HTTP API and the event stream, `frontend/e2e` drives the page with Playwright. The fixture video the fakes return is `backend/src/watchless/fixtures/video.mp4`.
 

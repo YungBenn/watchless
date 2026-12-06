@@ -60,4 +60,4 @@ def test_preview_reports_library_state(client: httpx.Client) -> None:
     url = f"https://youtu.be/{A}"
     assert client.get("/api/preview", params={"url": url}).json()["library"] is None
     process(client, A)
-    assert client.get("/api/preview", params={"url": url}).json()["library"] == {"state": "complete"}
+    assert client.get("/api/preview", params={"url": url}).json()["library"] == {"state": "complete", "nextStage": None}

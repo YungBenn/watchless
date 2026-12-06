@@ -1,4 +1,4 @@
-import { getCurrentJob, startJob, type Frame, type JobError, type JobSnapshot, type Stage } from './api';
+import { cancelJob, getCurrentJob, startJob, type Frame, type JobError, type JobSnapshot, type Stage, type StartJob } from './api';
 
 /** The current Job, kept live from the server's event stream. */
 class JobStore {
@@ -15,9 +15,15 @@ class JobStore {
     if (this.current?.videoId === videoId && this.current.status !== 'running') this.current = null;
   }
 
-  async start(url: string) {
-    this.current = await startJob(url);
+  async start(body: StartJob) {
+    this.current = await startJob(body);
     this.#follow();
+  }
+
+  /** Resolves once the Job has stopped; the Stages it finished stay in the Library. */
+  async cancel() {
+    this.#source?.close();
+    this.current = await cancelJob();
   }
 
   #stage(name: Stage['name']) {
@@ -42,6 +48,10 @@ class JobStore {
     on('done', () => {
       this.current!.status = 'done';
       source.close();
+    });
+    on('cancelled', async () => {
+      source.close();
+      this.current = await getCurrentJob(); // the stopped Stages went back to waiting
     });
     on<JobError>('error', (error) => {
       this.current!.status = 'failed';

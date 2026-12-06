@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiError, getPreview, type Preview } from './lib/api';
+  import { ApiError, getPreview, STAGE_LABELS, type Preview, type StartJob } from './lib/api';
   import { job } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
   import Icon from './Icon.svelte';
@@ -9,6 +9,8 @@
   let error = $state('');
   let checking = $state(false);
   let busy = $state(false);
+  // A Video already in the Library is opened, Resumed or Regenerated instead of processed again.
+  let stored = $derived(preview?.library?.state);
 
   const UNREACHABLE = 'Watchless could not be reached. Check that the server is running.';
 
@@ -58,13 +60,17 @@
     url = '';
   }
 
-  async function submit(event: SubmitEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (preview?.library?.state === 'complete') return openArticle();
+    if (stored === 'complete' || stored === 'partial') return openArticle();
+    return run(stored === 'incomplete' && preview ? { videoId: preview.videoId, action: 'resume' } : { url });
+  }
+
+  async function run(body: StartJob) {
     busy = true;
     error = '';
     try {
-      await job.start(url);
+      await job.start(body);
       library.close();
       url = '';
     } catch (e) {
@@ -93,9 +99,23 @@
       bind:value={url}
     />
     <div class="wl-url__actions">
-      {#if preview?.library?.state === 'complete'}
+      {#if preview && (stored === 'complete' || stored === 'partial')}
+        {@const videoId = preview.videoId}
+        <button
+          class="wl-btn wl-btn--secondary wl-btn--lg"
+          type="button"
+          disabled={busy}
+          aria-busy={busy}
+          onclick={() => run({ videoId, action: 'regenerate' })}
+        >
+          Regenerate
+        </button>
         <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit">
           Open article <Icon name="arrow-right" />
+        </button>
+      {:else if stored === 'incomplete'}
+        <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit" disabled={busy} aria-busy={busy}>
+          Resume <Icon name="arrow-right" />
         </button>
       {:else}
         <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit" disabled={busy || !preview} aria-busy={busy}>
@@ -107,6 +127,10 @@
   <p class="wl-url__help" id="url-help" role={error ? 'alert' : undefined}>
     {#if error}
       <Icon name="circle-alert" /> {error}
+    {:else if preview?.library?.nextStage}
+      Already in the Library, stopped before {STAGE_LABELS[preview.library.nextStage]}. Resume picks up there.
+    {:else if stored}
+      Already in the Library. Regenerate rewrites the Article from the stored Transcript and Frames.
     {:else}
       Works without captions. Long videos take a few minutes.
     {/if}

@@ -4,7 +4,7 @@ import base64
 import os
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -47,8 +47,9 @@ class Writer(Protocol):
         frames: list[Frame],
         frames_dir: Path,
         visuals_only: bool,
-    ) -> Iterator[str]:
-        """Yields Article Markdown in chunks as it is written. Fails with a typed WatchlessError."""
+    ) -> Generator[str]:
+        """Yields Article Markdown in chunks as it is written, and may yield "" while it has no text
+        yet. Fails with a typed WatchlessError."""
         ...
 
 
@@ -82,7 +83,8 @@ And it ends on paper [0:04], the third and last Frame.
 
 
 class FakeWriter:
-    """Streams FAKE_ARTICLE. Video id writeRefuse refuses and writeFailed fails, both partway.
+    """Streams FAKE_ARTICLE. Video id writeRefuse refuses and writeFailed fails, both partway, and
+    ids starting with "slow" take several seconds, long enough to cancel.
     WATCHLESS_FAKE_CREDENTIALS=missing makes the credentials missing."""
 
     def has_credentials(self) -> bool:
@@ -95,7 +97,7 @@ class FakeWriter:
         frames: list[Frame],
         frames_dir: Path,
         visuals_only: bool,
-    ) -> Iterator[str]:
+    ) -> Generator[str]:
         if not self.has_credentials():
             raise missing_credentials()
         for n, chunk in enumerate(re.findall(r"\S+\s*", FAKE_ARTICLE)):
@@ -103,7 +105,7 @@ class FakeWriter:
                 raise refused()
             if n == 20 and meta.id == "writeFailed":
                 raise failed_partway("the connection to Claude closed.")
-            time.sleep(0.01)
+            time.sleep(0.05 if meta.id.startswith("slow") else 0.01)
             yield chunk
 
 
@@ -189,16 +191,19 @@ class RealWriter:
         frames: list[Frame],
         frames_dir: Path,
         visuals_only: bool,
-    ) -> Iterator[str]:
+    ) -> Generator[str]:
         if not self.has_credentials():
             raise missing_credentials()
         request = build_request(meta, transcript, frames, frames_dir, visuals_only)
         wrote = False
         try:
             with anthropic.Anthropic().beta.messages.stream(**request) as stream:
-                for text in stream.text_stream:
-                    wrote = True
-                    yield text
+                for event in stream:
+                    if event.type == "content_block_delta" and event.delta.type == "text_delta":
+                        wrote = True
+                        yield event.delta.text
+                    else:
+                        yield ""  # no text yet (thinking): a cancelled Job can still stop here
                 message = stream.get_final_message()
         except anthropic.AuthenticationError as exc:
             raise WatchlessError(

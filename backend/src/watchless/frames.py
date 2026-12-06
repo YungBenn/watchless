@@ -2,6 +2,7 @@
 
 import math
 import re
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -36,7 +37,8 @@ def thin(count: int, cap: int) -> list[int]:
 
 
 def extract_frames(video: Path, out_dir: Path, duration: float, progress: Progress) -> list[Frame]:
-    out_dir.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(out_dir, ignore_errors=True)  # a stopped earlier run may have left Frames
+    out_dir.mkdir(parents=True)
     cmd = [
         "ffmpeg", "-hide_banner", "-nostats", "-y",
         "-hwaccel", "videotoolbox",
@@ -49,10 +51,15 @@ def extract_frames(video: Path, out_dir: Path, duration: float, progress: Progre
     with tempfile.TemporaryFile() as log:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=log, text=True)
         assert proc.stdout
-        for line in proc.stdout:
-            key, _, value = line.strip().partition("=")
-            if key == "out_time_us" and value.isdigit() and duration > 0:
-                progress(min(1.0, int(value) / 1e6 / duration))
+        try:
+            for line in proc.stdout:
+                key, _, value = line.strip().partition("=")
+                if key == "out_time_us" and value.isdigit() and duration > 0:
+                    progress(min(1.0, int(value) / 1e6 / duration))
+        except BaseException:  # progress raises when the Job is cancelled: ffmpeg stops with it
+            proc.kill()
+            proc.wait()
+            raise
         if proc.wait() != 0:
             log.seek(0)
             raise RuntimeError(f"ffmpeg failed: {log.read()[-2000:].decode(errors='replace')}")
