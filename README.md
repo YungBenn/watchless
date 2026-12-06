@@ -1,0 +1,22 @@
+# Watchless
+
+Paste a YouTube link, get a complete, detailed Article about the Video. See `IDEA.md` for the plan and `GLOSSARY.md` for the vocabulary.
+
+## Commands
+
+Needs macOS on Apple Silicon with `uv`, `ffmpeg` and Bun (Bun only to build the page).
+
+| Command | What it does |
+|---|---|
+| `make install` | Installs backend (`uv sync`) and frontend (`bun install`) dependencies. |
+| `make run` | Builds the page if it is out of date, then starts the single server at http://127.0.0.1:8765. It serves the API and the built page; neither Bun nor Node runs. |
+| `make dev` | Starts the backend plus the Vite dev server with hot reload (it prints its URL). Vite proxies `/api` to the backend. |
+| `make gate` | The full check every change must pass: backend format, lint (ruff), typecheck (pyright) and tests (pytest), frontend typecheck (svelte-check), lint (eslint) and build, then Playwright against the built page served by the fake-backed server on a free port. |
+
+Settings, read once when the server starts:
+
+- `ADAPTERS=fake` (`WATCHLESS_ADAPTERS`) uses the fake Video source, Transcriber and Writer instead of `yt-dlp`, Whisper and Claude, for example `make run ADAPTERS=fake`. Frames are always extracted for real with ffmpeg.
+- `PORT=8800` (`WATCHLESS_PORT`) changes the port, default 8765.
+- `WATCHLESS_LIBRARY` moves the Library, default `library/` in the repo.
+
+Tests run the real server with the fake adapters: `backend/tests` goes through the HTTP API and the event stream, `frontend/e2e` drives the page with Playwright. The fixture video the fakes return is `backend/src/watchless/fixtures/video.mp4`.

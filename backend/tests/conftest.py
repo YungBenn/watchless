@@ -1,0 +1,44 @@
+"""Runs the real server, with the fake adapters, on a free port per test."""
+
+import socket
+import threading
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import httpx
+import pytest
+import uvicorn
+
+from watchless.app import create_app
+
+
+@dataclass
+class Server:
+    url: str
+    library: Path
+
+
+@pytest.fixture
+def server(tmp_path: Path) -> Iterator[Server]:
+    library = tmp_path / "library"
+    app = create_app(library=library, adapters="fake")
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    uv = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+    thread = threading.Thread(target=uv.run, kwargs={"sockets": [sock]}, daemon=True)
+    thread.start()
+    while not uv.started:
+        time.sleep(0.01)
+    yield Server(url=f"http://127.0.0.1:{port}", library=library)
+    uv.should_exit = True
+    thread.join(5)
+    sock.close()
+
+
+@pytest.fixture
+def client(server: Server) -> Iterator[httpx.Client]:
+    with httpx.Client(base_url=server.url, timeout=10) as c:
+        yield c

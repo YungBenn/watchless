@@ -1,0 +1,49 @@
+import { getCurrentJob, startJob, type JobError, type JobSnapshot, type Stage } from './api';
+
+/** The current Job, kept live from the server's event stream. */
+class JobStore {
+  current = $state<JobSnapshot | null>(null);
+  #source: EventSource | null = null;
+
+  async load() {
+    this.current = await getCurrentJob();
+    if (this.current?.status === 'running') this.#follow();
+  }
+
+  async start(url: string) {
+    this.current = await startJob(url);
+    this.#follow();
+  }
+
+  #stage(name: Stage['name']) {
+    return this.current!.stages.find((s) => s.name === name)!;
+  }
+
+  #follow() {
+    this.#source?.close();
+    const source = (this.#source = new EventSource('/api/jobs/current/events'));
+    const on = <T>(event: string, handle: (data: T) => void) =>
+      source.addEventListener(event, (e) => handle(JSON.parse((e as MessageEvent<string>).data)));
+
+    on<JobSnapshot>('snapshot', (job) => (this.current = job));
+    on<{ stage: Stage['name']; status: Stage['status'] }>('stage', (e) => {
+      this.#stage(e.stage).status = e.status;
+    });
+    on<{ stage: Stage['name']; progress: number }>('progress', (e) => {
+      this.#stage(e.stage).progress = e.progress;
+    });
+    on<{ text: string }>('article', (e) => (this.current!.article += e.text));
+    on('done', () => {
+      this.current!.status = 'done';
+      source.close();
+    });
+    on<JobError>('error', (error) => {
+      this.current!.status = 'failed';
+      this.current!.error = error;
+      this.#stage(error.stage).status = 'failed';
+      source.close();
+    });
+  }
+}
+
+export const job = new JobStore();

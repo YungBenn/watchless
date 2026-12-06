@@ -1,0 +1,55 @@
+"""The single server: the HTTP API plus the built page."""
+
+from collections.abc import AsyncIterable
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.sse import EventSourceResponse, ServerSentEvent
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from watchless.adapters import select_adapters
+from watchless.errors import WatchlessError
+from watchless.jobs import Job, JobRunner
+from watchless.library import Library
+from watchless.video_ref import parse_video_id
+
+
+class StartJob(BaseModel):
+    url: str
+
+
+def create_app(library: Path, adapters: str, static: Path | None = None) -> FastAPI:
+    runner = JobRunner(Library(library), select_adapters(adapters))
+    app = FastAPI(title="Watchless")
+
+    @app.exception_handler(WatchlessError)
+    async def watchless_error(_: Request, exc: WatchlessError) -> JSONResponse:
+        return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, exc.status)
+
+    def current_job() -> Job:
+        if runner.job is None:
+            raise WatchlessError("no_job", "No video is processing", 404)
+        return runner.job
+
+    @app.post("/api/jobs", status_code=202)
+    async def start_job(body: StartJob) -> dict[str, Any]:
+        video_id = parse_video_id(body.url)
+        if video_id is None:
+            raise WatchlessError("invalid_url", "That isn't a YouTube link", 422)
+        return runner.start(video_id).snapshot()
+
+    @app.get("/api/jobs/current")
+    async def get_current_job() -> dict[str, Any] | None:
+        return runner.job.snapshot() if runner.job else None
+
+    @app.get("/api/jobs/current/events", response_class=EventSourceResponse)
+    async def job_events(job: Annotated[Job, Depends(current_job)]) -> AsyncIterable[ServerSentEvent]:
+        async for name, data in runner.events(job):
+            yield ServerSentEvent(event=name, data=data)
+
+    if static and static.is_dir():
+        app.mount("/", StaticFiles(directory=static, html=True), name="page")
+    return app

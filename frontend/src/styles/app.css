@@ -1,0 +1,53 @@
+/* App layout on top of the design system. Components keep their wl- classes. */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* .wl-app sizes its header with a grid row; this layout has no sidebar, so size it here. */
+.app > .wl-app__header {
+  height: var(--layout-header);
+  flex: none;
+}
+
+.app__main {
+  flex: 1;
+  background: var(--color-surface);
+  padding: var(--space-12) var(--layout-gutter) var(--space-20);
+}
+
+.app__column {
+  max-width: var(--layout-content);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+
+.app__hero {
+  margin: var(--space-12) 0 0;
+  font-family: var(--text-display-font);
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-line);
+  font-weight: var(--text-display-weight);
+  letter-spacing: var(--text-display-tracking);
+  text-wrap: balance;
+}
+
+.app__column > .wl-url-wrap,
+.app__column > .wl-pipe {
+  max-width: none;
+}
+
+@media (max-width: 480px) {
+  .app__main {
+    padding: var(--space-8) var(--space-4) var(--space-16);
+  }
+
+  .app__hero {
+    font-size: 40px;
+    line-height: 44px;
+  }
+}

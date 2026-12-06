@@ -1,0 +1,44 @@
+[project]
+name = "watchless"
+version = "0.1.0"
+description = "Turns a YouTube video into a detailed Article"
+authors = [
+    { name = "Ruben Adisuryo Nugroho", email = "rubenadisuryo22@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.165.2",
+    "uvicorn>=0.55.0",
+]
+
+[project.scripts]
+watchless = "watchless.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501"]  # the formatter owns line length
+
+[tool.pyright]
+typeCheckingMode = "strict"
+reportUnusedFunction = false  # route handlers are registered by decorators
+extraPaths = ["tests"]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
