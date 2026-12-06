@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('a finished Article reads comfortably: timestamps, contents, progress, header, Markdown', async ({
   page,
