@@ -1,0 +1,114 @@
+<script lang="ts">
+  import type { JobSnapshot } from './lib/api';
+  import { inlineFrames, markdownFilename, readingStats, renderArticle, tocOf } from './lib/article';
+  import Lightbox from './Lightbox.svelte';
+  import Icon from './Icon.svelte';
+
+  let { job }: { job: JobSnapshot } = $props();
+
+  let writing = $derived(job.stages.find((s) => s.name === 'write')?.status === 'running');
+  let html = $derived(renderArticle(job.article, job.videoId, job.frames, writing));
+  let toc = $derived(tocOf(html));
+  let inline = $derived(inlineFrames(job.article, job.frames));
+  let stats = $derived(readingStats(job.article));
+  let language = $derived(job.language ? new Intl.DisplayNames(undefined, { type: 'language' }).of(job.language) : null);
+  let shown = $state<number | null>(null);
+  function openFrame(e: MouseEvent) {
+    const n = (e.target as Element).closest<HTMLElement>('[data-frame]')?.dataset.frame;
+    if (n) shown = inline.findIndex((f) => f.index === Number(n));
+  }
+
+  // Reading position: how far through the Article, and the last section heading above the fold.
+  let article = $state<HTMLElement>();
+  let progress = $state(0);
+  let current = $state('');
+  function onscroll() {
+    if (!article) return;
+    const box = article.getBoundingClientRect();
+    const total = box.height - window.innerHeight;
+    progress = total > 0 ? Math.min(1, Math.max(0, -box.top / total)) : box.bottom <= window.innerHeight ? 1 : 0;
+    const passed = [...article.querySelectorAll('h2[id], h3[id]')].filter((h) => h.getBoundingClientRect().top <= 120);
+    current = passed.at(-1)?.id ?? '';
+  }
+  $effect(() => {
+    void html;
+    onscroll();
+  });
+
+  let copied = $state(false);
+  async function copy() {
+    await navigator.clipboard.writeText(job.article);
+    copied = true;
+    setTimeout(() => (copied = false), 2000);
+  }
+  function download() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([job.article], { type: 'text/markdown' }));
+    a.download = markdownFilename(job.article, job.videoId);
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  function onkeydown(e: KeyboardEvent) {
+    if (e.metaKey && e.shiftKey && e.key.toLowerCase() === 'c') {
+      e.preventDefault();
+      copy();
+    }
+  }
+</script>
+
+<svelte:window {onscroll} {onkeydown} />
+
+<div
+  class="reading__progress"
+  role="progressbar"
+  aria-label="Reading progress"
+  aria-valuemin="0"
+  aria-valuemax="100"
+  aria-valuenow={Math.round(progress * 100)}
+>
+  <div style:width="{progress * 100}%"></div>
+</div>
+
+<div class="reading">
+  <header class="wl-vh reading__head">
+    <div>
+      <div class="wl-vh__eyebrow">
+        <a href="https://www.youtube.com/watch?v={job.videoId}" target="_blank" rel="noopener">Watch the video on YouTube</a>
+      </div>
+      <ul class="wl-vh__facts" aria-label="Article details">
+        {#if language}<li data-fact="language">{language}</li>{/if}
+        <li data-fact="words">{stats.words.toLocaleString()} words</li>
+        <li data-fact="time">{stats.minutes} min read</li>
+      </ul>
+    </div>
+    <div class="wl-vh__actions">
+      <button type="button" class="wl-btn wl-btn--secondary wl-btn--sm" onclick={copy}>
+        <Icon name={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy Markdown'}
+        <span class="wl-kbd" aria-hidden="true">⌘⇧C</span>
+      </button>
+      <button type="button" class="wl-btn wl-btn--secondary wl-btn--sm" onclick={download}>
+        <Icon name="download" />Download .md
+      </button>
+    </div>
+  </header>
+
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
+  <article class="wl-prose" aria-busy={writing} bind:this={article} onclick={openFrame}>{@html html}</article>
+
+  {#if toc.length}
+    <aside class="reading__toc">
+      <nav class="wl-toc" aria-label="Table of contents">
+        <div class="wl-toc__label">On this page <span class="wl-toc__progress wl-num">{Math.round(progress * 100)}%</span></div>
+        <ol>
+          {#each toc as entry (entry.id)}
+            <li class:wl-toc__sub={entry.sub}>
+              <a href="#{entry.id}" aria-current={current === entry.id ? 'true' : undefined}>{entry.title}</a>
+            </li>
+          {/each}
+        </ol>
+      </nav>
+    </aside>
+  {/if}
+</div>
+
+<Lightbox videoId={job.videoId} frames={inline} bind:shown />

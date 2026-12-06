@@ -25,6 +25,7 @@ export interface JobSnapshot {
   status: 'running' | 'done' | 'failed';
   stages: Stage[];
   frames: Frame[];
+  language: string | null;
   article: string;
   error: JobError | null;
 }
