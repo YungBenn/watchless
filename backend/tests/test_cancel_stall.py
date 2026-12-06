@@ -20,12 +20,14 @@ STALLED = "stalled_vid"
 
 
 class StallingSource(FakeVideoSource):
-    """Downloads as the fake does, after hanging silently until released."""
+    """Downloads as the fake does, after hanging silently until released when the video is STALLED."""
 
     def __init__(self) -> None:
         self.release = threading.Event()
 
     def download(self, video_id: str, dest_dir: Path, progress: Progress) -> Path:
+        if video_id != STALLED:
+            return super().download(video_id, dest_dir, progress)
         self.release.wait(10)
         return super().download(video_id, dest_dir, lambda _: None)
 
@@ -63,6 +65,33 @@ def test_cancel_does_not_wait_for_a_stalled_stage(
     assert not list((server.library / STALLED).glob("video.*"))
     assert entry(client, STALLED)["nextStage"] == "download"
 
-    # A new Job can start straight away.
+    # A new Job can start once the stalled worker has ended.
     assert client.post("/api/jobs", json={"videoId": STALLED, "action": "resume"}).status_code == 202
+    assert wait_for(client, lambda j: j["status"] != "running")["status"] == "done"
+
+
+def test_the_video_waits_for_its_stalled_worker_before_a_new_job(
+    client: httpx.Client, source: StallingSource
+) -> None:
+    # A new Job would reuse the entry's download and frames folders the stalled worker still writes.
+    assert client.post("/api/jobs", json={"url": f"https://youtu.be/{STALLED}"}).status_code == 202
+    wait_for(client, lambda j: stage(j, "download") == "running")
+    assert client.delete("/api/jobs/current").json()["status"] == "cancelled"
+
+    resumed = client.post("/api/jobs", json={"videoId": STALLED, "action": "resume"})
+    assert resumed.status_code == 409
+    assert resumed.json()["error"]["code"] == "stopping"
+    assert client.delete(f"/api/library/{STALLED}").status_code == 409
+
+    # Other videos are not held up.
+    assert client.post("/api/jobs", json={"url": "https://youtu.be/other_video"}).status_code == 202
+    assert wait_for(client, lambda j: j["status"] != "running")["status"] == "done"
+
+    source.release.set()
+    deadline = time.monotonic() + 5
+    while (
+        resumed := client.post("/api/jobs", json={"videoId": STALLED, "action": "resume"})
+    ).status_code == 409 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert resumed.status_code == 202
     assert wait_for(client, lambda j: j["status"] != "running")["status"] == "done"

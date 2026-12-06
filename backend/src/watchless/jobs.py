@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import shutil
 import threading
+from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from contextlib import closing
 from dataclasses import asdict, dataclass, field
@@ -24,7 +25,8 @@ JobKind = Literal["new", "resume", "regenerate"]
 
 # How long a cancel waits for the Job to stop at its next progress report. A boundary can stall
 # without reporting (a hung download, a model fetch): the Job is then cancelled without it, and the
-# stalled worker thread is left to end on its own, its output dropped.
+# stalled worker thread is left to end on its own, its output dropped. Until it has, its Video can
+# start no new Job: that Job would reuse the entry folders the stalled worker still writes into.
 CANCEL_WAIT = 5.0
 
 
@@ -75,6 +77,13 @@ class JobRunner:
         self.adapters = adapters
         self.job: Job | None = None
         self._task: asyncio.Task[None] | None = None
+        self._workers: Counter[str] = Counter()  # live worker threads per Video
+        self._workers_lock = threading.Lock()
+
+    def stopping(self, video_id: str) -> bool:
+        """Whether a cancelled Job's stalled worker thread still runs for the Video."""
+        with self._workers_lock:
+            return self._workers[video_id] > 0
 
     @property
     def running(self) -> Job | None:
@@ -84,6 +93,8 @@ class JobRunner:
         """kind is new, resume (an incomplete entry) or regenerate (a partial or complete entry)."""
         if self.running:
             raise WatchlessError("busy", "A video is already processing", 409)
+        if self.stopping(video_id):
+            raise WatchlessError("stopping", "This video is still stopping. Try again in a moment.", 409)
         entry = self.library.describe(video_id)
         if entry is None and kind != "new":
             raise WatchlessError("not_found", "That video isn't in the Library", 404)
@@ -159,6 +170,18 @@ class JobRunner:
 
             return report
 
+        def tracked[T](work: Callable[[], T]) -> T:
+            """Runs work in its worker thread, counted while it runs. A worker that only starts after
+            its Job was cancelled does nothing, so the count never misses one that writes."""
+            with self._workers_lock:
+                self._workers[vid] += 1
+            try:
+                check()
+                return work()
+            finally:
+                with self._workers_lock:
+                    self._workers[vid] -= 1
+
         async def run_stage[T](stage: str, work: Callable[[], T], load: Callable[[], T]) -> T:
             """Runs the Stage, or loads its output when an earlier Job finished it."""
             if job.stages[stage].status == "done":
@@ -166,7 +189,7 @@ class JobRunner:
             self._stage(job, stage, "running")
             try:
                 # The work saves its output, so it is on disk the moment the Stage is done.
-                result = await asyncio.to_thread(work)
+                result = await asyncio.to_thread(tracked, work)
             except BaseException:
                 failed.append(stage)
                 raise

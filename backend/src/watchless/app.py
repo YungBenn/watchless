@@ -84,6 +84,8 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
     async def delete_entry(video_id: str) -> None:
         if active(video_id):
             raise WatchlessError("busy", "This video is processing right now", 409)
+        if runner.stopping(video_id):
+            raise WatchlessError("stopping", "This video is still stopping. Try again in a moment.", 409)
         if not is_video_id(video_id) or not store.delete(video_id):
             raise WatchlessError("not_found", "That video isn't in the Library", 404)
         if runner.job and runner.job.video_id == video_id:
