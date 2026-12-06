@@ -9,7 +9,10 @@ from typing import Protocol
 
 Progress = Callable[[float], None]
 
-FIXTURE_VIDEO = Path(__file__).parent / "fixtures" / "video.mp4"
+FIXTURES = Path(__file__).parent / "fixtures"
+FIXTURE_VIDEO = FIXTURES / "video.mp4"
+BUSY_ID = "busyvideo01"
+"""The fake serves busy.mp4 for this id: 90 cuts in 108 s, more Frames than the cap allows."""
 
 
 @dataclass
@@ -47,7 +50,7 @@ class FakeVideoSource:
             title="How scene changes become Frames",
             channel="Watchless Fixtures",
             description="A six second fixture: ember, ink and paper.",
-            duration=6,
+            duration=108 if video_id == BUSY_ID else 6,
             thumbnail=f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
         )
 
@@ -55,7 +58,11 @@ class FakeVideoSource:
         for step in range(1, 6):
             time.sleep(0.05)
             progress(step / 5)
-        return Path(shutil.copy(FIXTURE_VIDEO, dest_dir / "video.mp4"))
+        return Path(
+            shutil.copy(
+                FIXTURES / "busy.mp4" if video_id == BUSY_ID else FIXTURE_VIDEO, dest_dir / "video.mp4"
+            )
+        )
 
 
 class RealVideoSource:

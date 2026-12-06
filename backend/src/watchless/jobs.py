@@ -2,13 +2,13 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from watchless.adapters import Adapters
 from watchless.errors import WatchlessError
-from watchless.frames import extract_frames
+from watchless.frames import Frame, extract_frames
 from watchless.library import Library
 from watchless.video_source import Metadata
 
@@ -30,6 +30,7 @@ class Job:
     kind: str = "new"
     status: str = "running"  # running, done, failed
     stages: dict[str, Stage] = field(default_factory=lambda: {n: Stage(n) for n in STAGES})
+    frames: list[Frame] = field(default_factory=list[Frame])
     article: str = ""
     error: dict[str, str] | None = None
     subscribers: list[asyncio.Queue[Event]] = field(default_factory=list[asyncio.Queue[Event]])
@@ -40,6 +41,7 @@ class Job:
             "kind": self.kind,
             "status": self.status,
             "stages": [vars(s) for s in self.stages.values()],
+            "frames": [asdict(f) for f in self.frames],
             "article": self.article,
             "error": self.error,
         }
@@ -114,6 +116,8 @@ class JobRunner:
             )
             lib.save_transcript(vid, transcript)
             lib.save_frames(vid, frames)
+            job.frames = frames
+            self._emit(job, "frames", [asdict(f) for f in frames])
             lib.delete_video(vid)
 
             def write() -> None:
