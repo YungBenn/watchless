@@ -2,6 +2,12 @@
 
 Paste a YouTube link, get a complete, detailed Article about the Video. See `IDEA.md` for the plan and `GLOSSARY.md` for the vocabulary.
 
+> [!NOTE]
+> Watchless is a personal tool that runs only on your own Mac (macOS on Apple Silicon). It is not meant to be hosted as a public service.
+>
+> - **YouTube**: it downloads Videos with yt-dlp, which YouTube's terms of service do not allow. You are responsible for how you use it.
+> - **Cost**: writing an Article calls the Anthropic API with your own credentials, and you pay for that usage. A Claude Pro or Max subscription does not include API usage.
+
 ## Commands
 
 Needs macOS on Apple Silicon with `uv`, `ffmpeg` and Bun (Bun only to build the page).
@@ -164,3 +170,7 @@ All tests go through one seam: the running app with the fake adapters. Fakes exi
 - `backend/tests` drives the HTTP API and the SSE stream.
 - `frontend/e2e` drives the built page with Playwright.
 - `make gate` runs both, plus format, lint, types and the build.
+
+## License
+
+Watchless is released under the [MIT License](LICENSE). The bundled fonts keep their own license, the SIL Open Font License 1.1: Geist and Geist Mono ([`OFL-Geist.txt`](frontend/public/fonts/OFL-Geist.txt)) and Literata ([`OFL-Literata.txt`](frontend/public/fonts/OFL-Literata.txt)).
