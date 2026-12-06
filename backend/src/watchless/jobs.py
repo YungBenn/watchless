@@ -74,7 +74,7 @@ class JobRunner:
         """kind is new, resume (an incomplete entry) or regenerate (a partial or complete entry)."""
         if self.running:
             raise WatchlessError("busy", "A video is already processing", 409)
-        entry = self.library.summary(video_id)
+        entry = self.library.describe(video_id)
         if entry is None and kind != "new":
             raise WatchlessError("not_found", "That video isn't in the Library", 404)
         state: str | None = entry["state"] if entry else None

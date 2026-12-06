@@ -102,7 +102,7 @@ class Library:
         file = self._article_file(video_id)
         return file.read_text(encoding="utf-8") if file else ""
 
-    def summary(self, video_id: str) -> dict[str, Any] | None:
+    def describe(self, video_id: str) -> dict[str, Any] | None:
         """Metadata plus state for one entry, or None when the Library has no such entry."""
         meta_file = self.root / video_id / "meta.json"
         if not meta_file.is_file():
@@ -125,14 +125,14 @@ class Library:
 
     def list(self, q: str = "") -> list[dict[str, Any]]:
         """Entries newest first, filtered by title or channel."""
-        found = [s for d in self.root.glob("*") if d.is_dir() and (s := self.summary(d.name))]
+        found = [s for d in self.root.glob("*") if d.is_dir() and (s := self.describe(d.name))]
         needle = q.strip().casefold()
         found = [s for s in found if needle in f"{s['title']}\n{s['channel']}".casefold()]
         found.sort(key=lambda s: s["_added"], reverse=True)
         return [{k: v for k, v in s.items() if k != "_added"} for s in found]
 
     def read(self, video_id: str) -> dict[str, Any] | None:
-        entry = self.summary(video_id)
+        entry = self.describe(video_id)
         if entry is None:
             return None
         del entry["_added"]

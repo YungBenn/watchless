@@ -61,7 +61,7 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
             "estimate": long_video_estimate(meta.duration),
             "library": (
                 {"state": entry["state"], "nextStage": entry["nextStage"]}
-                if (entry := store.summary(video_id))
+                if (entry := store.describe(video_id))
                 else None
             ),
         }
