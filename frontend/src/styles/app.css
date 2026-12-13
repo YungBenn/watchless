@@ -155,17 +155,6 @@ dialog.wl-dialog::backdrop {
   gap: var(--space-10);
 }
 
-.app__hero {
-  margin: var(--space-12) 0 0;
-  font-family: var(--text-display-font);
-  font-size: var(--text-display-size);
-  line-height: var(--text-display-line);
-  font-weight: var(--text-display-weight);
-  letter-spacing: var(--text-display-tracking);
-  text-wrap: balance;
-}
-
-.app__column > .wl-url-wrap,
 .app__column > .wl-pipe {
   max-width: none;
 }
@@ -218,11 +207,6 @@ dialog.wl-dialog::backdrop {
 
   .app__main {
     padding: var(--space-8) var(--space-4) var(--space-16);
-  }
-
-  .app__hero {
-    font-size: 40px;
-    line-height: 44px;
   }
 }
 
@@ -323,10 +307,6 @@ button.wl-figure__frame:focus-visible { outline: 2px solid var(--color-accent); 
 
 /* Reading view */
 .reading { position: relative; display: flex; flex-direction: column; gap: var(--space-8); }
-.reading__head { grid-template-columns: 1fr auto; max-width: none; align-items: center; }
-.reading__head .wl-vh__eyebrow { margin-bottom: var(--space-3); }
-.reading__head .wl-vh__actions { margin-top: 0; }
-@media (max-width: 640px) { .reading__head { grid-template-columns: 1fr; } .reading__head .wl-vh__actions { flex-wrap: wrap; } }
 .reading__progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: calc(var(--z-sticky) + 1); }
 .reading__progress div { height: 100%; background: var(--color-accent); }
 /* The table of contents sits beside the column, and is hidden on narrow windows. Where the centred

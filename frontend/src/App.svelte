@@ -5,6 +5,7 @@
   import { prefs, type FontSize, type Theme } from './lib/prefs.svelte';
   import { ui } from './lib/ui.svelte';
   import Icon from './Icon.svelte';
+  import Home from './Home.svelte';
   import Segmented, { type Option } from './Segmented.svelte';
   import Shortcuts from './Shortcuts.svelte';
   import EntryView from './EntryView.svelte';
@@ -13,6 +14,8 @@
   import SetupCredentials from './SetupCredentials.svelte';
   import SubmitPanel from './SubmitPanel.svelte';
 
+  // Nothing open and nothing running: the start page, where the link field is the hero.
+  let home = $derived(!job.current && !library.opened);
   let credentials = $state(true);
   let checking = $state(false);
 
@@ -82,51 +85,58 @@
 <svelte:window {onkeydown} />
 
 <a class="skip" href="#main">Skip to content</a>
-<div class="wl-app app" data-sidebar={ui.sidebar ? 'open' : 'closed'}>
-  <header class="wl-app__header">
-    <button
-      class="wl-btn wl-btn--ghost wl-btn--icon wl-btn--sm"
-      type="button"
-      aria-label="Library sidebar"
-      aria-expanded={ui.sidebar}
-      aria-controls="library"
-      onclick={() => (ui.sidebar = !ui.sidebar)}
-    >
-      <Icon name="panel-left" />
-    </button>
-    <a class="wl-wordmark" href="/"><span class="wl-wordmark__dot" aria-hidden="true"></span>Watchless</a>
-    <div class="app__prefs">
-      <Segmented label="Reading text size" options={SIZES} value={prefs.size} onchange={(v) => prefs.setSize(v)} />
-      <Segmented label="Theme" options={THEMES} value={prefs.theme} onchange={(v) => prefs.setTheme(v)} />
-      <button
-        class="wl-btn wl-btn--ghost wl-btn--icon wl-btn--sm app__keys"
-        type="button"
-        aria-label="Keyboard shortcuts"
-        onclick={() => (ui.shortcuts = true)}
-      >
-        <Icon name="keyboard" />
-      </button>
-    </div>
-  </header>
-  <div class="wl-vh-sr" role="status" aria-live="polite">{announcement}</div>
+<div class="wl-app app" data-sidebar={ui.sidebar ? 'open' : 'closed'} data-view={home ? 'home' : 'work'}>
   <Sidebar />
   <button class="app__scrim" type="button" tabindex="-1" aria-hidden="true" onclick={() => (ui.sidebar = false)}></button>
-  <main class="app__main" id="main" tabindex="-1">
-    <div class="app__column">
-      {#if !job.current && !library.opened}
-        <h1 class="app__hero">Don't watch it. Read it.</h1>
+  <div class="app__body">
+    <header class="wl-app__header app__bar">
+      <button
+        class="wl-btn wl-btn--ghost wl-btn--icon wl-btn--sm"
+        type="button"
+        aria-label="Library sidebar"
+        aria-expanded={ui.sidebar}
+        aria-controls="library"
+        onclick={() => (ui.sidebar = !ui.sidebar)}
+      >
+        <Icon name="panel-left" />
+      </button>
+      <a class="wl-wordmark app__mark" href="/"><span class="wl-wordmark__dot" aria-hidden="true"></span>Watchless</a>
+      {#if !home}<div class="app__find"><SubmitPanel compact /></div>{/if}
+      <div class="app__prefs">
+        {#if !home}
+          <Segmented label="Reading text size" options={SIZES} value={prefs.size} onchange={(v) => prefs.setSize(v)} />
+        {/if}
+        <Segmented label="Theme" options={THEMES} value={prefs.theme} onchange={(v) => prefs.setTheme(v)} />
+        <button
+          class="wl-btn wl-btn--ghost wl-btn--icon wl-btn--sm app__keys"
+          type="button"
+          aria-label="Keyboard shortcuts"
+          onclick={() => (ui.shortcuts = true)}
+        >
+          <Icon name="keyboard" />
+        </button>
+      </div>
+    </header>
+    <div class="wl-vh-sr" role="status" aria-live="polite">{announcement}</div>
+    <main class="app__main" id="main" tabindex="-1">
+      {#if home}
+        <Home>
+          {#if !credentials}<SetupCredentials {checking} onCheck={checkHealth} />{/if}
+        </Home>
+      {:else}
+        <div class="app__column">
+          {#if !credentials}
+            <SetupCredentials {checking} onCheck={checkHealth} />
+          {/if}
+          {#if library.opened}
+            <EntryView entry={library.opened} />
+          {:else if job.current}
+            <JobView job={job.current} />
+          {/if}
+        </div>
       {/if}
-      {#if !credentials}
-        <SetupCredentials {checking} onCheck={checkHealth} />
-      {/if}
-      <SubmitPanel />
-      {#if library.opened}
-        <EntryView entry={library.opened} />
-      {:else if job.current}
-        <JobView job={job.current} />
-      {/if}
-    </div>
-  </main>
+    </main>
+  </div>
 </div>
 
 <Shortcuts />

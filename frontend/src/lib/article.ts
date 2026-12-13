@@ -103,4 +103,11 @@ export const entryReading = (entry: LibraryDetail) => ({
   cutOff: entry.partial ? 'Writing stopped before the end.' : null,
 });
 
+/** A Video's length as m:ss, or h:mm:ss from an hour. */
+export function duration(seconds: number) {
+  const [h, m, sec] = [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), Math.floor(seconds % 60)];
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+
 export { clock };

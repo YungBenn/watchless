@@ -48,6 +48,7 @@
 </script>
 
 <aside class="wl-app__side side" id="library" aria-label="Library">
+  <a class="wl-wordmark side__mark" href="/"><span class="wl-wordmark__dot" aria-hidden="true"></span>Watchless</a>
   <button class="wl-btn wl-btn--secondary side__new" type="button" onclick={() => library.close()}>
     <Icon name="plus" /> New video
   </button>
@@ -60,6 +61,9 @@
     <Icon name="search" />
     <input id="library-search" type="search" aria-label="Search the Library" placeholder="Search title or channel" bind:value={library.q} />
   </label>
+  {#if library.entries.length}
+    <p class="side__label">Library <span class="wl-num">{library.entries.length}</span></p>
+  {/if}
   <ul class="side__list">
     {#each library.entries as entry (entry.videoId)}
       {@const badge = entry.active ? { label: 'Processing', tone: 'accent' } : BADGE[entry.state]}

@@ -1,8 +1,12 @@
 <script lang="ts">
   import { ApiError, getPreview, STAGE_LABELS, type Preview, type StartJob } from './lib/api';
+  import { duration } from './lib/article';
   import { job } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
   import Icon from './Icon.svelte';
+
+  /** compact: the field in the top bar, whose help and preview drop down under it only when there is something to say. */
+  let { compact = false }: { compact?: boolean } = $props();
 
   let url = $state('');
   let preview = $state<Preview | null>(null);
@@ -48,12 +52,6 @@
     url = text;
   }
 
-  function clock(seconds: number) {
-    const [h, m, s] = [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), Math.floor(seconds % 60)];
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-  }
-
   async function openArticle() {
     if (!preview) return;
     await library.open(preview.videoId);
@@ -83,9 +81,9 @@
 
 <svelte:window onpaste={paste} />
 
-<form class="wl-url-wrap" class:is-error={error} class:is-loading={busy || checking} onsubmit={submit}>
+<form class="wl-url-wrap" class:is-error={error} class:is-loading={busy || checking} class:is-compact={compact} onsubmit={submit}>
   <div class="wl-url">
-    <Icon name="link" class="wl-url__icon wl-icon--lg" />
+    <Icon name="link" class="wl-url__icon {compact ? '' : 'wl-icon--lg'}" />
     <input
       class="wl-url__field"
       type="text"
@@ -103,7 +101,7 @@
       {#if preview && (stored === 'complete' || stored === 'partial')}
         {@const videoId = preview.videoId}
         <button
-          class="wl-btn wl-btn--secondary wl-btn--lg"
+          class="wl-btn wl-btn--secondary {compact ? 'wl-btn--sm' : 'wl-btn--lg'}"
           type="button"
           disabled={busy}
           aria-busy={busy}
@@ -111,21 +109,22 @@
         >
           Regenerate
         </button>
-        <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit">
+        <button class="wl-btn wl-btn--primary {compact ? 'wl-btn--sm' : 'wl-btn--lg'}" type="submit">
           Open article <Icon name="arrow-right" />
         </button>
       {:else if stored === 'incomplete'}
-        <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit" disabled={busy} aria-busy={busy}>
+        <button class="wl-btn wl-btn--primary {compact ? 'wl-btn--sm' : 'wl-btn--lg'}" type="submit" disabled={busy} aria-busy={busy}>
           Resume <Icon name="arrow-right" />
         </button>
       {:else}
-        <button class="wl-btn wl-btn--primary wl-btn--lg" type="submit" disabled={busy || !preview} aria-busy={busy}>
+        <button class="wl-btn wl-btn--primary {compact ? 'wl-btn--sm' : 'wl-btn--lg'}" type="submit" disabled={busy || !preview} aria-busy={busy}>
           Read it <Icon name="arrow-right" />
         </button>
       {/if}
     </div>
   </div>
-  <p class="wl-url__help" id="url-help" role={error ? 'alert' : undefined}>
+  <div class="wl-url__drop" class:is-open={!!(error || preview)}>
+  <p class="wl-url__help" class:is-idle={!error && !stored} id="url-help" role={error ? 'alert' : undefined}>
     {#if error}
       <Icon name="circle-alert" /> {error}
     {:else if preview?.library?.nextStage}
@@ -141,11 +140,11 @@
     <div class="preview">
       <div class="wl-thumb preview__thumb">
         <img src={preview.thumbnail} alt="" />
-        <span class="wl-thumb__time">{clock(preview.duration)}</span>
+        <span class="wl-thumb__time">{duration(preview.duration)}</span>
       </div>
       <div class="preview__text">
         <p class="preview__title">{preview.title}</p>
-        <p class="preview__meta">{preview.channel} · {clock(preview.duration)}</p>
+        <p class="preview__meta">{preview.channel} · {duration(preview.duration)}</p>
       </div>
     </div>
     {#if preview.estimate}
@@ -161,4 +160,5 @@
       </div>
     {/if}
   {/if}
+  </div>
 </form>

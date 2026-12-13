@@ -7,6 +7,7 @@
   import Callout from './Callout.svelte';
   import { job as jobs } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
+  import { duration } from './lib/article';
 
   /** One Article, streaming from a Job or opened from the Library. `cutOff` says why a Partial Article stopped. */
   let {
@@ -32,6 +33,8 @@
   let inline = $derived(inlineFrames(text, frames));
   let stats = $derived(readingStats(text));
   let language = $derived(code ? new Intl.DisplayNames(undefined, { type: 'language' }).of(code) : null);
+  // The Library entry carries the channel, thumbnail and length the Article itself does not.
+  let video = $derived(library.entries.find((e) => e.videoId === videoId));
   let shown = $state<number | null>(null);
   function openFrame(e: MouseEvent) {
     const n = (e.target as Element).closest<HTMLElement>('[data-frame]')?.dataset.frame;
@@ -109,23 +112,30 @@
 </div>
 
 <div class="reading">
-  <header class="wl-vh reading__head">
-    <div>
-      <div class="wl-vh__eyebrow">
-        <a href="https://www.youtube.com/watch?v={videoId}" target="_blank" rel="noopener">Watch the video on YouTube</a>
-      </div>
-      <ul class="wl-vh__facts" aria-label="Article details">
+  <header class="mast">
+    <a class="mast__thumb" href="https://www.youtube.com/watch?v={videoId}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+      {#if video}<img src={video.thumbnail} alt="" />{/if}
+      <span class="mast__play"><Icon name="play" /></span>
+    </a>
+    <div class="mast__info">
+      <p class="mast__source">
+        {#if video}<span class="mast__channel">{video.channel}</span>{/if}
+        <a href="https://www.youtube.com/watch?v={videoId}" target="_blank" rel="noopener">
+          Watch the video on YouTube{#if video}<span class="mast__len wl-num">{duration(video.duration)}</span>{/if}<Icon name="arrow-up-right" class="wl-icon--sm" />
+        </a>
+      </p>
+      <ul class="mast__facts" aria-label="Article details">
         {#if language}<li data-fact="language">{language}</li>{/if}
         <li data-fact="words">{stats.words.toLocaleString()} words</li>
         <li data-fact="time">{stats.minutes} min read</li>
       </ul>
     </div>
-    <div class="wl-vh__actions">
-      <button type="button" class="wl-btn wl-btn--secondary wl-btn--sm" onclick={copy}>
+    <div class="mast__actions">
+      <button type="button" class="wl-btn wl-btn--ghost wl-btn--sm" onclick={copy}>
         <Icon name={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy Markdown'}
         <span class="wl-kbd" aria-hidden="true">⌘⇧C</span>
       </button>
-      <button type="button" class="wl-btn wl-btn--secondary wl-btn--sm" onclick={download}>
+      <button type="button" class="wl-btn wl-btn--ghost wl-btn--sm" onclick={download}>
         <Icon name="download" />Download .md
       </button>
     </div>

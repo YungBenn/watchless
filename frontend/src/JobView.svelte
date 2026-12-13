@@ -2,6 +2,7 @@
   import { ApiError, getEntry, type JobSnapshot, type LibraryDetail, type StageName, type StageStatus } from './lib/api';
   import { entryReading } from './lib/article';
   import { job as jobs } from './lib/job.svelte';
+  import { library } from './lib/library.svelte';
   import Reading from './Reading.svelte';
   import Icon, { type IconName } from './Icon.svelte';
 
@@ -21,6 +22,7 @@
   };
 
   const pct = (p: number) => Math.round(p * 100);
+  let video = $derived(library.entries.find((e) => e.videoId === job.videoId));
   let overall = $derived(job.stages.reduce((sum, s) => sum + s.progress, 0) / job.stages.length);
   const TITLES: Record<JobSnapshot['status'], string> = {
     running: 'Turning the video into an article',
@@ -75,9 +77,13 @@
 </script>
 
 <section class="wl-pipe" aria-labelledby="pipe-title">
-  <div class="wl-pipe__head">
-    <h2 class="wl-pipe__title" id="pipe-title">{title}</h2>
-    <span class="wl-pipe__total wl-num">{pct(overall)}%</span>
+  <div class="wl-pipe__head pipe__head">
+    {#if video && !job.article}<span class="pipe__thumb"><img src={video.thumbnail} alt="" /></span>{/if}
+    <div class="pipe__what">
+      <h2 class="wl-pipe__title" id="pipe-title">{title}</h2>
+      {#if video}<p class="pipe__video">{video.title}</p>{/if}
+    </div>
+    <span class="wl-pipe__total pipe__total wl-num">{pct(overall)}<small>%</small></span>
   </div>
   <div
     class="wl-bar"
