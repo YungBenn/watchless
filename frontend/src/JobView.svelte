@@ -39,7 +39,7 @@
   }
   function status(name: StageName) {
     const stage = job.stages.find((s) => s.name === name)!;
-    if (stage.status === 'running') return name === 'write' || !stage.progress ? 'Live' : `${pct(stage.progress)}%`;
+    if (stage.status === 'running') return stage.progress ? `${pct(stage.progress)}%` : 'Live';
     return { done: 'Done ✓', failed: 'Failed', waiting: 'Waiting' }[stage.status];
   }
 

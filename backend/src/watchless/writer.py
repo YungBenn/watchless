@@ -183,6 +183,17 @@ def stamp(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
 
+# A timestamp as the Article writes it: [m:ss] or [h:mm:ss].
+TIMESTAMP = re.compile(r"\[(?:(\d+):)?(\d{1,2}):(\d{2})\]")
+
+
+def covered(text: str, duration: float) -> float:
+    """How much of the Video the text has reached, 0 to 1, from the latest timestamp in it. Times past
+    the Video's end are ignored."""
+    times = (int(h or 0) * 3600 + int(m) * 60 + int(s) for h, m, s in TIMESTAMP.findall(text))
+    return max((t / duration for t in times if t <= duration), default=0.0) if duration > 0 else 0.0
+
+
 def build_request(
     meta: Metadata,
     transcript: Transcript | None,
