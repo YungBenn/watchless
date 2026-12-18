@@ -107,7 +107,7 @@ Every file is written atomically: to a temporary file first, then renamed.
 | `GET /api/jobs/current/events` | SSE stream. It opens with a snapshot, then sends `stage`, `progress`, `frames`, `no_speech`, `language`, `article`, `done`, `error` and `cancelled`. |
 | `DELETE /api/jobs/current` | Cancels the Job; finished Stage output stays. |
 | `GET /api/library?q=` | Entries newest first, filtered by title or channel, each with its state. |
-| `GET /api/library/{videoId}` | One entry: metadata, Article, language, Frames, and the partial and visuals-only flags. |
+| `GET /api/library/{videoId}` | One entry: metadata, Article, language, Frames, the partial and visuals-only flags, and the rough cost of a Regenerate. |
 | `DELETE /api/library/{videoId}` | Deletes an entry. Returns `409` while its Job runs. |
 | `GET /api/library/{videoId}/frames/{name}` | One Frame image. |
 
@@ -123,6 +123,7 @@ Every file is written atomically: to a temporary file first, then renamed.
 | `JobView.svelte` | Stage list with progress, the live Article stream, cancel, and what to do when a Job stops. |
 | `EntryView.svelte`, `Reading.svelte` | The reading view: contents, video details, notices, font size, copy and download. |
 | `Article.svelte` | The rendered Article, shared by the Job page and the reading view, with smart scroll and "Jump to latest". |
+| `RegenerateDialog.svelte` | Asks before a Regenerate and shows its rough cost. Every Regenerate button opens it. |
 | `Palette.svelte` | `Cmd+K` Library search. |
 | `Rail.svelte` | Library rail: list, filter, state badges, delete. |
 | `Setup.svelte` | Setup commands shown when credentials are missing. |

@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from watchless.adapters import Adapters, select_adapters
 from watchless.errors import WatchlessError
-from watchless.estimate import long_video_estimate
+from watchless.estimate import long_video_estimate, write_cost
 from watchless.jobs import Job, JobRunner
 from watchless.library import Library
 from watchless.video_ref import is_video_id, parse_video_id
@@ -78,7 +78,8 @@ def create_app(library: Path, adapters: str | Adapters, static: Path | None = No
         entry = store.read(video_id) if is_video_id(video_id) else None
         if entry is None:
             raise WatchlessError("not_found", "That video isn't in the Library", 404)
-        return {**entry, "active": active(video_id)}
+        cost = write_cost(entry["duration"], len(entry["frames"]))
+        return {**entry, "active": active(video_id), "regenerateCostUsd": cost}
 
     @app.delete("/api/library/{video_id}", status_code=204)
     async def delete_entry(video_id: str) -> None:

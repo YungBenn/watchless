@@ -5,6 +5,7 @@
   import { library } from './lib/library.svelte';
   import { ui } from './lib/ui.svelte';
   import Article from './Article.svelte';
+  import RegenerateDialog from './RegenerateDialog.svelte';
   import Setup from './Setup.svelte';
   import TopBar from './TopBar.svelte';
 
@@ -62,10 +63,12 @@
   // A Job that wrote some text left a Partial Article, which only Regenerate can replace.
   let action = $derived<'resume' | 'regenerate'>(job.kind === 'regenerate' || job.article ? 'regenerate' : 'resume');
   let next = $derived(STAGE_LABELS[job.stages[at].name]);
+  let regenerating = $state<RegenerateDialog>();
   async function again() {
+    if (action === 'regenerate') return regenerating?.ask(job.videoId);
     failure = '';
     try {
-      await jobs.start({ videoId: job.videoId, action });
+      await jobs.start({ videoId: job.videoId, action: 'resume' });
     } catch (e) {
       failure = e instanceof ApiError ? e.message : 'Could not start the Job.';
     }
@@ -178,6 +181,8 @@
     </section>
   </main>
 </div>
+
+<RegenerateDialog bind:this={regenerating} />
 
 <dialog class="dialog" bind:this={dialog} aria-labelledby="cancel-title">
   <h2 id="cancel-title">Cancel this Job?</h2>

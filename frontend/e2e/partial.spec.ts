@@ -26,6 +26,7 @@ test('a failure partway keeps a cut-off Article, and Regenerate rewrites it whol
 
   // Regenerate keeps the Partial Article on screen, then shows the whole one.
   await cutOff(page).getByRole('button', { name: 'Regenerate' }).click();
+  await page.getByRole('dialog', { name: 'Regenerate this Article?' }).getByRole('button', { name: 'Regenerate' }).click();
   await expect(page.locator('article.prose')).toContainText("Don't watch it", LONG);
   await expect(cutOff(page)).toHaveCount(0);
   await openRail(page);
