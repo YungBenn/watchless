@@ -49,7 +49,7 @@
         <section class="shelf" aria-labelledby="shelf-title">
           <div class="shelf__head">
             <h2 id="shelf-title">Recently read <span class="mono shelf__count">{shelf.length}</span></h2>
-            <button type="button" onclick={() => (ui.palette = true)}>
+            <button type="button" onclick={() => (ui.rail = true)}>
               <span class="shelf__all">Open Library</span><span class="shelf__see">See all</span> →
             </button>
           </div>

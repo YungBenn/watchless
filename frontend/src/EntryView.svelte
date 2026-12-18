@@ -35,7 +35,7 @@
       {#if failure}<p class="missing__failure" role="alert">{failure}</p>{/if}
       <div class="missing__actions">
         <button class="btn" type="button" disabled={entry.active} onclick={resume}>Resume from {next}</button>
-        <button class="btn btn--quiet" type="button" onclick={() => ui.home()}>Back to Library</button>
+        <button class="btn btn--quiet" type="button" onclick={() => ui.home()}>Back to home</button>
       </div>
     </main>
   </div>

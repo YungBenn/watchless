@@ -159,7 +159,7 @@ test.describe('at 375 px wide', () => {
     await expect(page.locator('article.prose > p').first()).toHaveCSS('font-size', '20px');
 
     // Back to the start page, then the Library from the search button.
-    await page.getByRole('link', { name: 'Library', exact: true }).click();
+    await page.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page.getByLabel('YouTube link')).toBeVisible();
     expect(await overflow(page)).toEqual([]);
     await page.getByRole('button', { name: 'Search the Library' }).click();

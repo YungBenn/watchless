@@ -152,7 +152,7 @@
             {:else}
               <button class="btn" type="button" onclick={again}>{action === 'regenerate' ? 'Regenerate' : `Resume from ${next}`}</button>
             {/if}
-            <button class="btn btn--quiet" type="button" onclick={() => ui.home()}>Back to Library</button>
+            <button class="btn btn--quiet" type="button" onclick={() => ui.home()}>Back to home</button>
           </div>
           {#if job.status !== 'done' && action === 'resume'}
             <p class="stopped__note">Finished Stages are kept, so Resume doesn't repeat them.</p>
