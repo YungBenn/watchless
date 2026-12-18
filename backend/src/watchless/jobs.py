@@ -16,7 +16,7 @@ from watchless.errors import WatchlessError
 from watchless.frames import Frame, extract_frames
 from watchless.library import STAGES, Library
 from watchless.transcriber import Transcript
-from watchless.writer import covered, strip_language
+from watchless.writer import Coverage, strip_language
 
 Event = tuple[str, Any]
 StageStatus = Literal["waiting", "running", "done", "failed"]
@@ -224,18 +224,14 @@ class JobRunner:
                 a.writer.write(meta, transcript, found, lib.frames_dir(vid), visuals_only=transcript is None),
                 lambda language: loop.call_soon_threadsafe(self._language, job, language),
             )
-            report, reached, tail = reporter("write"), 0.0, ""
+            report, coverage = reporter("write"), Coverage(meta.duration)
             with closing(stream):
                 for chunk in stream:
                     check()
                     if chunk:
                         loop.call_soon_threadsafe(self._article, job, chunk)
-                        # The timestamps written so far show how far through the Video the Article is.
-                        # 1 is left for the whole Article. The tail holds a timestamp cut by a chunk.
-                        tail = tail[-12:] + chunk
-                        if (now := min(0.99, covered(tail, meta.duration))) > reached:
-                            reached = now
-                            report(reached)
+                        # 1 is left for the whole Article.
+                        report(min(0.99, coverage.add(chunk)))
 
         def keep_partial() -> None:
             """Writing stopped partway: keep what was written, unless the Library holds more."""
