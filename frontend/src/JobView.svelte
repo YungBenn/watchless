@@ -22,7 +22,10 @@
 
   let video = $derived(library.entries.find((e) => e.videoId === job.videoId));
   let language = $derived(job.language ? new Intl.DisplayNames(undefined, { type: 'language' }).of(job.language) : null);
-  let overall = $derived(job.stages.reduce((sum, s) => sum + s.progress, 0) / job.stages.length);
+  // In percent. 100 is only for a finished Job: rounding alone would show it while text still streams in.
+  let overall = $derived(
+    Math.min(job.status === 'done' ? 100 : 99, pct(job.stages.reduce((sum, s) => sum + s.progress, 0) / job.stages.length)),
+  );
   let at = $derived(Math.max(0, job.stages.findIndex((s) => s.status !== 'done')));
   let running = $derived(job.status === 'running');
   let headline = $derived(
@@ -98,7 +101,7 @@
 
       <div class="stages">
         <div class="stages__head">
-          <p class="total">{pct(overall)}<span>%</span></p>
+          <p class="total">{overall}<span>%</span></p>
           <p class="headline">{headline}</p>
         </div>
         <div
@@ -108,9 +111,9 @@
           aria-label="Overall"
           aria-valuemin="0"
           aria-valuemax="100"
-          aria-valuenow={pct(overall)}
+          aria-valuenow={overall}
         >
-          <div style:width="{pct(overall)}%"></div>
+          <div style:width="{overall}%"></div>
         </div>
         <ol>
           {#each job.stages as stage, i (stage.name)}

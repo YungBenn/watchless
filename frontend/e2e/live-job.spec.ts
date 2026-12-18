@@ -71,6 +71,20 @@ test('progress shows in the tab title, the bar on other pages and a live region'
   await expect(live).toHaveCount(0);
 });
 
+test('the overall progress stays under 100% until the Article is whole', async ({ page }) => {
+  const emit = await driven(page);
+  for (const stage of ['transcribe', 'frames']) {
+    await emit('progress', { stage, progress: 1 });
+    await emit('stage', { stage, status: 'done' });
+  }
+  await emit('stage', { stage: 'write', status: 'running' });
+  await emit('progress', { stage: 'write', progress: 0.99 });
+  await emit('article', { text: SECTIONS[0] });
+  await expect(page.locator('.stage[data-stage="write"] .stage__status')).toHaveText('99%');
+  await expect(page.getByRole('progressbar', { name: 'Overall' })).toHaveAttribute('aria-valuenow', '99');
+  await expect(page.locator('.total')).toHaveText('99%');
+});
+
 test('the view follows streaming text until I scroll up, then offers Jump to latest', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 500 });
   const emit = await driven(page);
