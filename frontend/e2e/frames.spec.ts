@@ -1,12 +1,12 @@
-import { expect, test } from './fixtures';
+import { expect, readingView, test } from './fixtures';
 
 test('Frames show inline and open in a lightbox', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await page.getByRole('button', { name: 'Read it' }).click();
 
-  const article = page.locator('article.wl-prose');
-  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
+  const article = page.locator('article.prose');
+  await expect(readingView(page)).toBeVisible();
 
   // [[F<n>]] became the matching Frame image, not text.
   await expect(article).not.toContainText('[[F');
@@ -27,6 +27,7 @@ test('Frames show inline and open in a lightbox', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(box.locator('img')).toHaveAttribute('alt', /^Frame 1 at 0:00/);
+  await expect(box).toContainText('1 of 3');
 
   await page.keyboard.press('Escape');
   await expect(box).toBeHidden();
@@ -37,8 +38,8 @@ test('a Frame appears while the Article is still streaming', async ({ page }) =>
   await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=aaaaaaaaaaa');
   await page.getByRole('button', { name: 'Read it' }).click();
 
-  const article = page.locator('article.wl-prose');
-  await expect(article.locator('.wl-caret')).toBeVisible();
+  const article = page.locator('article.prose');
+  await expect(article.locator('.caret')).toBeVisible();
   await expect(article.locator('figure img').first()).toBeVisible();
   await expect(article).not.toContainText('[[F');
 });

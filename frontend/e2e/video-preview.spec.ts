@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures';
+import { expect, readingView, test, type Page } from './fixtures';
 
 const input = (page: Page) => page.getByLabel('YouTube link');
 const readIt = (page: Page) => page.getByRole('button', { name: 'Read it' });
@@ -72,7 +72,7 @@ test('a video over 3 hours shows the estimate and can still be submitted', async
   await expect(warning).toContainText(/about \d+ minutes and roughly \$\d+\.\d\d/);
 
   await readIt(page).click();
-  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
+  await expect(readingView(page)).toBeVisible();
 });
 
 test('a short video has no long-video warning', async ({ page }) => {

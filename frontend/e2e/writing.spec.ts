@@ -27,12 +27,13 @@ test('missing credentials show the setup command before starting', async ({ page
   await expect(setup).toBeVisible();
 });
 
-test('missing credentials stop the write Stage with the setup command', async ({ page }) => {
+test('missing credentials stop the write Stage with the setup command', async ({ page, request }) => {
+  // The start page asks for credentials first, so this Job is started the way a lost key would meet it.
+  const started = await request.post(`${noKeysURL}/api/jobs`, { data: { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' } });
+  expect(started.ok()).toBe(true);
   await page.goto(noKeysURL);
-  await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-  await page.getByRole('button', { name: 'Read it' }).click();
-  await expect(page.getByRole('heading', { name: "Couldn't finish" })).toBeVisible();
-  const write = page.locator('.wl-step[data-stage="write"]');
+  await expect(page.getByRole('heading', { name: "Couldn't finish the Article" })).toBeVisible({ timeout: 20_000 });
+  const write = page.locator('.stage[data-stage="write"]');
   await expect(write).toHaveClass(/is-failed/);
   await expect(write).toContainText('Run ant auth login');
   await expect(page.getByRole('heading', { name: setupTitle })).toBeVisible();
@@ -42,9 +43,9 @@ test('a refusal partway shows as a failed write Stage', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('YouTube link').fill('https://youtu.be/writeRefuse');
   await page.getByRole('button', { name: 'Read it' }).click();
-  await expect(page.getByRole('heading', { name: "Couldn't finish" })).toBeVisible();
-  const write = page.locator('.wl-step[data-stage="write"]');
+  await expect(page.getByRole('heading', { name: "Couldn't finish the Article" })).toBeVisible();
+  const write = page.locator('.stage[data-stage="write"]');
   await expect(write).toHaveClass(/is-failed/);
   await expect(write).toContainText('Claude declined to write an article about this video.');
-  await expect(page.locator('article.wl-prose h1')).toHaveText('How scene changes become Frames');
+  await expect(page.locator('article.prose h1')).toHaveText('How scene changes become Frames');
 });

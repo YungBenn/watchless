@@ -49,7 +49,7 @@ Paste URL
 
 ### Frontend decisions
 
-- **Why a framework**: the page has live, changing state (pipeline stages, token-by-token article streaming, library sidebar, reconnecting to a running job, dark mode). Svelte keeps that tidy where plain JavaScript would need manual DOM updates.
+- **Why a framework**: the page has live, changing state (pipeline stages, token-by-token article streaming, Library rail and search, reconnecting to a running job, dark mode). Svelte keeps that tidy where plain JavaScript would need manual DOM updates.
 - **Why Svelte 5**: smallest and fastest of the mainstream options with no virtual DOM, and the easiest to read. Alternatives considered: SolidJS (fast but smaller community), React and Vue (heavier than needed), plain HTML + JS (gets messy as features grow).
 - **Why not SvelteKit or Next.js**: they are full-stack frameworks with server rendering and routing, which the Python backend already handles. They would mean running two servers for no gain.
 - **Why Bun**: Bun is the runtime and package manager for all frontend tooling (`bun install`, `bun run dev`, `bun run build`, `bun test`). It installs packages far faster than npm, runs TypeScript without extra setup, and replaces npm + Node + a separate test runner with one tool. Vite runs on top of Bun.
@@ -79,7 +79,7 @@ Paste URL
 - **Clickable timestamps**: every `[12:34]` in the article opens the YouTube video at that exact moment.
 - **Frames inside the article**: important slides, code and charts appear where they are discussed (Claude places frame markers like `[[F12]]`, which the page turns into images).
 - **Live progress**: download → transcribe → analyze screens → write, then the article text appears as it is generated. Refreshing the page reconnects to a job in progress.
-- **Library sidebar**: all past videos, opened instantly.
+- **Library**: all past videos, opened instantly from a `Cmd+K` search or a slide-over rail. The start page shows the most recent ones and a stack of Articles to continue reading where they were left.
 - **Copy or download** the article as Markdown.
 - **Light and dark mode** following the macOS setting.
 
@@ -88,13 +88,13 @@ Paste URL
 - **Video preview before submitting**: a valid link instantly shows the thumbnail, title, channel and duration; an invalid link shows an inline error. Every YouTube URL form is accepted (`youtube.com/watch`, `youtu.be`, Shorts, links with timestamps or playlist parameters). `Cmd+V` anywhere on the page fills the input.
 - **Already-in-library detection**: if the video was processed before, offer "Open article" or "Regenerate" (complete or partial entry) or "Resume" (incomplete entry) instead of processing it again.
 - **Long video warning**: videos over 3 hours show the estimated time and cost before submitting, then can go ahead.
-- **Cancel a running job**, with confirmation. The user can also leave a running job, use the rest of the app, and come back; the sidebar shows its live status and the browser tab title shows progress (for example "Transcribing 42% · Watchless").
+- **Cancel a running job**, with confirmation. The user can also leave a running job, use the rest of the app, and come back; the top bar shows its live status and the browser tab title shows progress (for example "Transcribing 42% · Watchless").
 - **Smart streaming scroll**: the view follows new text, stops following when the user scrolls up to read, and shows a "Jump to latest" button. The table of contents builds itself as headings arrive.
 - **Reading view extras**: sticky table of contents that highlights the current section, reading progress indicator, Frame lightbox with left/right navigation, and a video header with the Article language, word count and reading time.
 - **Regenerate article** from the saved transcript and Frames, without downloading or transcribing again. **Delete** a video from the library, with confirmation.
 - **Library search** by title or channel, newest first.
 - **Reading preferences**: font size (3 steps) and theme (system, light, dark), remembered between visits.
-- **Keyboard shortcuts**: `Cmd+K` focus URL input or library search, `Cmd+Shift+C` copy Markdown, `Esc` close lightbox/dialogs, `[` / `]` toggle sidebar, `?` show all shortcuts.
+- **Keyboard shortcuts**: `Cmd+K` search the Library, `Cmd+Shift+C` copy Markdown, `Esc` close lightbox/dialogs, `[` / `]` show or hide the Library rail, `?` show all shortcuts.
 - **Visuals-only articles**: when a video has no speech (for example music only), the Job writes the article from the Frames alone without pausing, and the article shows a banner explaining there was no speech.
 - **Clear error states**, each with a plain explanation and a next step: invalid URL; private, age-restricted, region-locked, members-only or deleted video; live stream still in progress; download blocked by YouTube; no Anthropic credentials (shows the setup command); AI refused or failed mid-article (partial article kept, with Regenerate); network offline.
 - **Accessibility**: full keyboard navigation, visible focus rings, screen-reader labels, live announcements of pipeline progress, and reduced-motion support.
@@ -108,7 +108,7 @@ Both designs are made in Claude Design and approved.
 | Design system | https://claude.ai/artifact/QMF3DCP3EE8oWMgifcBe3x | Tokens (color, type, spacing, radius, shadow, motion), components with all states, a specimen article. Exported as `design/Watchless Design System.zip` |
 | UI/UX canvas | https://claude.ai/artifact/VbY4BAmTpYF6xj9n8ND9Ev | Every screen and state in light and dark, 375 px mobile versions, all error states, the user flow diagram and motion notes |
 
-- **Look**: Ember accent (`#E8500F` light, `#FF7A3D` dark) on warm neutral surfaces. Geist for UI, Literata for reading (19 px / 32 px line height, 68ch measure), Geist Mono for code and timestamps. Body text contrast is 16.8:1 light and 14.4:1 dark.
+- **Look**: a highlighter accent (`#E4FF3D`, always under ink-coloured text) on plain white or near-black (`#0E0E10`) surfaces. Geist for UI, Newsreader for reading (19 px / 32 px line height, 680 px measure), Geist Mono for code and timestamps. Body text contrast is 16.4:1 light and 13.3:1 dark.
 - **Tokens**: plain CSS variables, light on `:root`, dark under `[data-theme="dark"]` and `@media (prefers-color-scheme: dark) :root:not([data-theme="light"])`, so the system / light / dark preference works without extra code.
 - **Using it in the app**: the export's `Implementation.md` assumes SvelteKit paths. In this Vite SPA, import the tokens CSS in `main.ts` and put the font files in `public/fonts/`.
 - **Prompts used**: `prompts/1-design-system.md`, `prompts/2-ui-ux.md`, and `prompts/3-ui-ux-fixes.md` (prose spacing, error card, thumbnail play icon, separator, step card layout, 720p details). A last small round fixed the remaining 1080p labels and the code block line styling.

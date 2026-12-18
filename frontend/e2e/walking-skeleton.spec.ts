@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, readingView, test } from './fixtures';
 
 test('paste a URL, watch the Stages, read the Article', async ({ page }) => {
   await page.goto('/');
@@ -6,16 +6,17 @@ test('paste a URL, watch the Stages, read the Article', async ({ page }) => {
   await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await page.getByRole('button', { name: 'Read it' }).click();
 
-  const steps = page.locator('.wl-step');
+  const steps = page.locator('.stage');
   await expect(steps).toHaveText([/Download/, /Transcribe/, /Analyze screens/, /Write article/]);
 
   // The Article streams in: the caret shows while it is being written.
-  const article = page.locator('article.wl-prose');
-  await expect(article.locator('.wl-caret')).toBeVisible();
+  const article = page.locator('article.prose');
+  await expect(article.locator('.caret')).toBeVisible();
 
-  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
-  for (const step of await steps.all()) await expect(step).toHaveClass(/is-done/);
-  await expect(article.locator('.wl-caret')).toHaveCount(0);
+  // Once written, the Article opens in the reading view.
+  await expect(readingView(page)).toBeVisible();
+  await expect(page.locator('.stage')).toHaveCount(0);
+  await expect(article.locator('.caret')).toHaveCount(0);
 
   // Rendered Markdown, not raw text.
   await expect(article.getByRole('heading', { level: 1 })).toHaveText('How scene changes become Frames');
@@ -25,9 +26,11 @@ test('paste a URL, watch the Stages, read the Article', async ({ page }) => {
   await expect(article.locator('blockquote')).toHaveText("Don't watch it. Read it.");
   await expect(article).not.toContainText('##');
 
-  // A reload catches up from the snapshot.
+  // After a reload the start page offers it to read.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
+  const card = page.getByRole('region', { name: 'Continue reading' }).getByRole('button');
+  await expect(card).toContainText('How scene changes become Frames');
+  await card.click();
   await expect(article.getByRole('heading', { level: 1 })).toHaveText('How scene changes become Frames');
 });
 
@@ -38,8 +41,8 @@ test('an invalid link shows an inline error', async ({ page }) => {
 });
 
 for (const [scheme, bg] of [
-  ['light', 'rgb(246, 244, 239)'],
-  ['dark', 'rgb(20, 19, 17)'],
+  ['light', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(14, 14, 16)'],
 ] as const) {
   test(`design tokens and fonts apply in ${scheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -49,7 +52,7 @@ for (const [scheme, bg] of [
     const loaded = await page.evaluate(async () => {
       await document.fonts.ready;
       const uiFont = [...document.fonts].some((f) => f.family.replaceAll('"', '') === 'Geist' && f.status === 'loaded');
-      const readingFont = (await document.fonts.load('19px Literata')).length > 0;
+      const readingFont = (await document.fonts.load('19px Newsreader')).length > 0;
       return { uiFont, readingFont };
     });
     expect(loaded).toEqual({ uiFont: true, readingFont: true });
