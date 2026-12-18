@@ -101,17 +101,18 @@ Paste URL
 
 ## Design
 
-Both designs are made in Claude Design and approved.
+The design is made in Claude Design. The current one is the redesign canvas: design a new feature or screen there first, then build it.
 
 | Design | Link | What it holds |
 |---|---|---|
-| Design system | https://claude.ai/artifact/QMF3DCP3EE8oWMgifcBe3x | Tokens (color, type, spacing, radius, shadow, motion), components with all states, a specimen article. Exported as `design/Watchless Design System.zip` |
-| UI/UX canvas | https://claude.ai/artifact/VbY4BAmTpYF6xj9n8ND9Ev | Every screen and state in light and dark, 375 px mobile versions, all error states, the user flow diagram and motion notes |
+| Redesign canvas (current) | https://claude.ai/artifact/4J92q2kHDQjwbjaou2jgrB | Every screen and state in light and dark, 375 px mobile versions, the Continue reading card stack and the logo |
+| Design system (replaced) | https://claude.ai/artifact/QMF3DCP3EE8oWMgifcBe3x | The first design's tokens, components and specimen article |
+| UI/UX canvas (replaced) | https://claude.ai/artifact/VbY4BAmTpYF6xj9n8ND9Ev | The first design's screens, error states, user flow and motion notes |
 
 - **Look**: a highlighter accent (`#E4FF3D`, always under ink-coloured text) on plain white or near-black (`#0E0E10`) surfaces. Geist for UI, Newsreader for reading (19 px / 32 px line height, 680 px measure), Geist Mono for code and timestamps. Body text contrast is 16.4:1 light and 13.3:1 dark.
 - **Tokens**: plain CSS variables, light on `:root`, dark under `[data-theme="dark"]` and `@media (prefers-color-scheme: dark) :root:not([data-theme="light"])`, so the system / light / dark preference works without extra code.
-- **Using it in the app**: the export's `Implementation.md` assumes SvelteKit paths. In this Vite SPA, import the tokens CSS in `main.ts` and put the font files in `public/fonts/`.
-- **Prompts used**: `prompts/1-design-system.md`, `prompts/2-ui-ux.md`, and `prompts/3-ui-ux-fixes.md` (prose spacing, error card, thumbnail play icon, separator, step card layout, 720p details). A last small round fixed the remaining 1080p labels and the code block line styling.
+- **In the app**: the tokens and shared controls live in `frontend/src/styles/app.css`, and the font files in `frontend/public/fonts/`.
+- **Prompts used for the first design**: `prompts/1-design-system.md`, `prompts/2-ui-ux.md`, and `prompts/3-ui-ux-fixes.md` (prose spacing, error card, thumbnail play icon, separator, step card layout, 720p details). A last small round fixed the remaining 1080p labels and the code block line styling.
 
 ## Performance and cost (1-hour video, estimates)
 
