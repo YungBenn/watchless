@@ -16,7 +16,7 @@ from watchless.errors import WatchlessError
 from watchless.frames import Frame, extract_frames
 from watchless.library import STAGES, Library
 from watchless.transcriber import Transcript
-from watchless.writer import strip_language
+from watchless.writer import Coverage, strip_language
 
 Event = tuple[str, Any]
 StageStatus = Literal["waiting", "running", "done", "failed"]
@@ -224,11 +224,14 @@ class JobRunner:
                 a.writer.write(meta, transcript, found, lib.frames_dir(vid), visuals_only=transcript is None),
                 lambda language: loop.call_soon_threadsafe(self._language, job, language),
             )
+            report, coverage = reporter("write"), Coverage(meta.duration)
             with closing(stream):
                 for chunk in stream:
                     check()
                     if chunk:
                         loop.call_soon_threadsafe(self._article, job, chunk)
+                        # 1 is left for the whole Article.
+                        report(min(0.99, coverage.add(chunk)))
 
         def keep_partial() -> None:
             """Writing stopped partway: keep what was written, unless the Library holds more."""
@@ -285,7 +288,7 @@ class JobRunner:
         """The Stages that were running go back to waiting: their output was never saved."""
         for stage in job.stages.values():
             if stage.status == "running":
-                stage.status = "waiting"
+                stage.status, stage.progress = "waiting", 0.0
         job.status = "cancelled"
         self._emit(job, "cancelled", {"videoId": job.video_id})
 

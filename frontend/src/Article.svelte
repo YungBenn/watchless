@@ -60,7 +60,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <article class="prose" data-size={prefs.size} aria-busy={writing} bind:this={el} onclick={openFrame}>
   <header class="article__head">
-    {#if parts.title}<h1>{parts.title}</h1>{/if}
+    {#if parts.title}<h1>{@html parts.titleHtml}</h1>{/if}
     {@render head?.()}
   </header>
   {@html html}

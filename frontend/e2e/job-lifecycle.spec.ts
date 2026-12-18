@@ -71,6 +71,7 @@ test('one Job at a time, cancel keeps finished Stages, then Resume and Regenerat
   await input.fill(`https://youtu.be/${VIDEO}`);
   await expect(page.getByRole('button', { name: 'Open article' })).toBeVisible();
   await page.getByRole('button', { name: 'Regenerate' }).click();
+  await page.getByRole('dialog', { name: 'Regenerate this Article?' }).getByRole('button', { name: 'Regenerate' }).click();
   const rewriting = page.getByRole('status').filter({ hasText: 'Rewriting this Article' });
   await expect(rewriting).toBeVisible();
   await expect(page.locator('article.prose')).toContainText("Don't watch it. Read it.");

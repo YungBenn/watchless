@@ -8,10 +8,16 @@ class Ui {
   rail = $state(false);
   shortcuts = $state(false);
 
-  /** Back to the start page, with the link field focused. */
+  /** Back to the start page. The link field isn't focused: that would swallow the one-key shortcuts and
+   * open a phone's keyboard, and Cmd+V fills it from anywhere. */
   home() {
     this.view = 'home';
     this.palette = this.rail = false;
+  }
+
+  /** To the start page to enter a new link, with the link field focused. */
+  newVideo() {
+    this.home();
     requestAnimationFrame(() => document.getElementById('url-input')?.focus());
   }
 

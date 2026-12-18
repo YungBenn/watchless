@@ -5,6 +5,7 @@
   import { library } from './lib/library.svelte';
   import { ui } from './lib/ui.svelte';
   import Article from './Article.svelte';
+  import RegenerateDialog from './RegenerateDialog.svelte';
   import Setup from './Setup.svelte';
   import TopBar from './TopBar.svelte';
 
@@ -21,7 +22,10 @@
 
   let video = $derived(library.entries.find((e) => e.videoId === job.videoId));
   let language = $derived(job.language ? new Intl.DisplayNames(undefined, { type: 'language' }).of(job.language) : null);
-  let overall = $derived(job.stages.reduce((sum, s) => sum + s.progress, 0) / job.stages.length);
+  // In percent. 100 is only for a finished Job: rounding alone would show it while text still streams in.
+  let overall = $derived(
+    Math.min(job.status === 'done' ? 100 : 99, pct(job.stages.reduce((sum, s) => sum + s.progress, 0) / job.stages.length)),
+  );
   let at = $derived(Math.max(0, job.stages.findIndex((s) => s.status !== 'done')));
   let running = $derived(job.status === 'running');
   let headline = $derived(
@@ -39,7 +43,7 @@
   }
   function status(name: StageName) {
     const stage = job.stages.find((s) => s.name === name)!;
-    if (stage.status === 'running') return name === 'write' || !stage.progress ? 'Live' : `${pct(stage.progress)}%`;
+    if (stage.status === 'running') return stage.progress ? `${pct(stage.progress)}%` : 'Live';
     return { done: 'Done ✓', failed: 'Failed', waiting: 'Waiting' }[stage.status];
   }
 
@@ -62,10 +66,12 @@
   // A Job that wrote some text left a Partial Article, which only Regenerate can replace.
   let action = $derived<'resume' | 'regenerate'>(job.kind === 'regenerate' || job.article ? 'regenerate' : 'resume');
   let next = $derived(STAGE_LABELS[job.stages[at].name]);
+  let regenerating = $state<RegenerateDialog>();
   async function again() {
+    if (action === 'regenerate') return regenerating?.ask(job.videoId);
     failure = '';
     try {
-      await jobs.start({ videoId: job.videoId, action });
+      await jobs.start({ videoId: job.videoId, action: 'resume' });
     } catch (e) {
       failure = e instanceof ApiError ? e.message : 'Could not start the Job.';
     }
@@ -95,7 +101,7 @@
 
       <div class="stages">
         <div class="stages__head">
-          <p class="total">{pct(overall)}<span>%</span></p>
+          <p class="total">{overall}<span>%</span></p>
           <p class="headline">{headline}</p>
         </div>
         <div
@@ -105,9 +111,9 @@
           aria-label="Overall"
           aria-valuemin="0"
           aria-valuemax="100"
-          aria-valuenow={pct(overall)}
+          aria-valuenow={overall}
         >
-          <div style:width="{pct(overall)}%"></div>
+          <div style:width="{overall}%"></div>
         </div>
         <ol>
           {#each job.stages as stage, i (stage.name)}
@@ -152,7 +158,7 @@
             {:else}
               <button class="btn" type="button" onclick={again}>{action === 'regenerate' ? 'Regenerate' : `Resume from ${next}`}</button>
             {/if}
-            <button class="btn btn--quiet" type="button" onclick={() => ui.home()}>Back to Library</button>
+            <button class="btn btn--quiet" type="button" onclick={() => ui.home()}>Back to home</button>
           </div>
           {#if job.status !== 'done' && action === 'resume'}
             <p class="stopped__note">Finished Stages are kept, so Resume doesn't repeat them.</p>
@@ -178,6 +184,8 @@
     </section>
   </main>
 </div>
+
+<RegenerateDialog bind:this={regenerating} />
 
 <dialog class="dialog" bind:this={dialog} aria-labelledby="cancel-title">
   <h2 id="cancel-title">Cancel this Job?</h2>

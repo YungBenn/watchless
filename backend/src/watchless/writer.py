@@ -183,6 +183,43 @@ def stamp(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
 
+# A timestamp as the Article writes it: [m:ss] or [h:mm:ss].
+TIMESTAMP = re.compile(r"\[(?:(\d+):)?(\d{1,2}):(\d{2})\]")
+# A code fence, also one that opens on the same line as a list item or inside a quote.
+CODE_FENCE = re.compile(r"(?:\s|>|[-*+]\s|\d+[.)]\s)*(`{3,}|~{3,})(.*)")
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
+
+
+class Coverage:
+    """How much of the Video an Article has reached as it streams in, 0 to 1: the latest timestamp
+    in it. Reads whole lines, so code can be told apart: items[1:50] is a slice, not a time."""
+
+    def __init__(self, duration: float) -> None:
+        self.duration = duration
+        self.reached = 0.0
+        self._line = ""
+        self._fence = ""  # the marker that opened the code block being read, if any
+
+    def add(self, chunk: str) -> float:
+        *lines, self._line = (self._line + chunk).split("\n")
+        for line in lines:
+            self._read(line)
+        return self.reached
+
+    def _read(self, line: str) -> None:
+        fence = CODE_FENCE.match(line)
+        if self._fence:
+            if fence and fence[1].startswith(self._fence) and not fence[2].strip():
+                self._fence = ""
+        elif fence and "`" not in fence[2]:
+            self._fence = fence[1]
+        else:
+            for h, m, s in TIMESTAMP.findall(INLINE_CODE.sub("", line)):
+                time = int(h or 0) * 3600 + int(m) * 60 + int(s)
+                if 0 < time <= self.duration:  # never past the end, which would be an invented time
+                    self.reached = max(self.reached, time / self.duration)
+
+
 def build_request(
     meta: Metadata,
     transcript: Transcript | None,

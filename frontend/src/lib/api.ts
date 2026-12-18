@@ -105,6 +105,8 @@ export interface LibraryDetail extends LibraryEntry {
   frames: Frame[];
   partial: boolean;
   visualsOnly: boolean;
+  /** Roughly what a Regenerate costs in Claude usage. */
+  regenerateCostUsd: number;
 }
 
 export const getLibrary = (q: string) => request<LibraryEntry[]>(`/api/library?q=${encodeURIComponent(q)}`);

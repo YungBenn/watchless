@@ -4,6 +4,7 @@
   import { job } from './lib/job.svelte';
   import { ui } from './lib/ui.svelte';
   import Icon from './Icon.svelte';
+  import RegenerateDialog from './RegenerateDialog.svelte';
 
   let url = $state('');
   let preview = $state<Preview | null>(null);
@@ -57,14 +58,14 @@
     return run(stored === 'incomplete' ? { videoId: preview.videoId, action: 'resume' } : { url });
   }
 
+  let dialog = $state<RegenerateDialog>();
+
   async function run(body: StartJob) {
     busy = true;
     error = null;
     try {
       await job.start(body);
-      // A Regenerate keeps the old Article on screen until the new one is whole.
-      if ('action' in body && body.action === 'regenerate') await ui.open(body.videoId);
-      else ui.view = 'job';
+      ui.view = 'job';
       url = '';
     } catch (e) {
       error = failed(e);
@@ -96,7 +97,7 @@
     <div class="field__actions">
       {#if preview && (stored === 'complete' || stored === 'partial')}
         {@const videoId = preview.videoId}
-        <button class="btn btn--quiet" type="button" disabled={busy} aria-busy={busy} onclick={() => run({ videoId, action: 'regenerate' })}>
+        <button class="btn btn--quiet" type="button" disabled={busy} aria-busy={busy} onclick={() => dialog?.ask(videoId)}>
           Regenerate
         </button>
         <button class="btn" type="submit">Open article</button>
@@ -149,6 +150,9 @@
     {/if}
   {/if}
 </form>
+
+<!-- A Regenerate keeps the old Article on screen until the new one is whole. -->
+<RegenerateDialog bind:this={dialog} onstarted={(id) => ui.open(id)} />
 
 <style>
   .submit {

@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { ApiError, type LibraryDetail } from './lib/api';
+  import type { LibraryDetail } from './lib/api';
   import { duration, markdownFilename, readingStats, splitTitle, type TocEntry } from './lib/article';
   import { job as jobs } from './lib/job.svelte';
   import { prefs, type FontSize } from './lib/prefs.svelte';
   import { readPosition, saveReadPosition } from './lib/progress';
   import { ui } from './lib/ui.svelte';
   import Article from './Article.svelte';
+  import RegenerateDialog from './RegenerateDialog.svelte';
   import TopBar from './TopBar.svelte';
 
   /** An Article from the Library: contents on the left, facts on the right, and where it was left off. */
@@ -57,15 +58,8 @@
   let size = $derived(SIZES.find((s) => s.value === prefs.size)!);
   const cycleSize = () => prefs.setSize(SIZES[(SIZES.indexOf(size) + 1) % SIZES.length].value);
 
-  let failure = $state('');
-  async function regenerate() {
-    failure = '';
-    try {
-      await jobs.start({ videoId, action: 'regenerate' });
-    } catch (e) {
-      failure = e instanceof ApiError ? e.message : 'Could not start the Job.';
-    }
-  }
+  let dialog = $state<RegenerateDialog>();
+  const regenerate = () => dialog?.ask(videoId);
 
   let copied = $state(false);
   let timer: ReturnType<typeof setTimeout>;
@@ -127,7 +121,6 @@
       <button type="button" onclick={() => (ui.view = 'job')}>See progress →</button>
     </div>
   {/if}
-  {#if failure}<p class="rewrite rewrite--failed" role="alert">{failure}</p>{/if}
 
   <main id="main" tabindex="-1" class="reading__main">
     {#if toc.length}
@@ -189,6 +182,8 @@
     <button type="button" aria-label="Text size, now {size.label.replace(' text', '')}" onclick={cycleSize}>Aa <span class="mono tools__size">{size.short}</span></button>
     <button type="button" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
   </nav>
+
+  <RegenerateDialog bind:this={dialog} />
 
   <dialog class="dialog sheet" bind:this={sheet} aria-labelledby="sheet-title">
     <div class="sheet__head">
@@ -269,10 +264,6 @@
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-  .rewrite--failed {
-    background: var(--err-bg);
-    color: var(--err);
   }
 
   .reading__main {

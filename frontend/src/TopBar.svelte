@@ -36,7 +36,7 @@
         <span class="bar__sep" aria-hidden="true">/</span>
         <span class="bar__title">{title}</span>
       </nav>
-      <a class="bar__back" href="/" onclick={home}><Icon name="chevron-left" size={18} /><Logo />Library</a>
+      <a class="bar__back" href="/" onclick={home}><Icon name="chevron-left" size={18} /><Logo />Home</a>
     {:else}
       <a class="bar__brand" href="/" onclick={home}><Logo /><span>watchless</span></a>
     {/if}
@@ -51,7 +51,7 @@
       {#if library}
         <button class="pill bar__search" type="button" aria-label="Search the Library" onclick={() => (ui.palette = true)}>
           <span class="bar__glass"><Icon name="search" size={18} /></span>
-          <span class="bar__word">Library</span><span class="kbd" aria-hidden="true">⌘K</span>
+          <span class="bar__word">Search</span><span class="kbd" aria-hidden="true">⌘K</span>
         </button>
       {/if}
       <button class="pill pill--icon" type="button" aria-label="Switch light or dark" onclick={() => prefs.toggleTheme()}>

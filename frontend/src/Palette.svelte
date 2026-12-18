@@ -102,7 +102,7 @@
     </ul>
   </div>
   <div class="palette__foot">
-    <button type="button" onclick={() => ui.home()}>+ Read a new video</button>
+    <button type="button" onclick={() => ui.newVideo()}>+ Read a new video</button>
     <span class="palette__keys">
       <span class="mono">↑↓</span> move <span class="mono">↵</span> open <span class="mono">[ ]</span> Library rail
     </span>
