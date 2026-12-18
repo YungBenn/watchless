@@ -94,7 +94,11 @@ export function readingStats(markdown: string) {
 /** The Article's `# Title` line apart from the rest, so the page can set the title and its facts above the text. */
 export function splitTitle(markdown: string) {
   const m = markdown.match(/^\s*# (.+)\n?/);
-  return m ? { title: m[1].trim(), body: markdown.slice(m[0].length) } : { title: '', body: markdown };
+  if (!m) return { title: '', titleHtml: '', body: markdown };
+  const doc = document.createElement('template');
+  doc.innerHTML = DOMPurify.sanitize(marked.parseInline(m[1].trim(), { async: false }));
+  // `title` is for plain text places (breadcrumb, cards, file names), `titleHtml` for the heading.
+  return { title: doc.content.textContent.trim(), titleHtml: doc.innerHTML, body: markdown.slice(m[0].length) };
 }
 
 /** Markdown inline syntax, Frame markers and timestamps removed, for one-line excerpts. */
@@ -123,7 +127,7 @@ export function excerptOf(markdown: string, section = '') {
 
 /** `Article title.md` for the download. */
 export const markdownFilename = (markdown: string, videoId: string) =>
-  `${(markdown.match(/^# (.+)$/m)?.[1] ?? videoId).replace(/[\\/:*?"<>|]+/g, '').trim() || videoId}.md`;
+  `${splitTitle(markdown).title.replace(/[\\/:*?"<>|]+/g, '').trim() || videoId}.md`;
 
 /** The Reading view props for an Article opened from the Library. */
 export const entryReading = (entry: LibraryDetail) => ({
