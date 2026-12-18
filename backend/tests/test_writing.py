@@ -85,6 +85,8 @@ def test_coverage_reads_both_timestamp_forms_and_ignores_times_past_the_end() ->
         "Take `items[1:50]` first.\n",
         "Take ``a ` items[1:50]`` first.\n",
         "```python\nitems[1:50]\n```\n",
+        "1. ```python\n   items[1:50]\n   ```\n",
+        "> - ```\n>   items[1:50]\n>   ```\n",
         "- step\n\n  ~~~\n  items[1:50]\n  ```\n  items[1:55]\n  ~~~\n",
     ],
 )

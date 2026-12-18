@@ -185,7 +185,8 @@ def stamp(seconds: float) -> str:
 
 # A timestamp as the Article writes it: [m:ss] or [h:mm:ss].
 TIMESTAMP = re.compile(r"\[(?:(\d+):)?(\d{1,2}):(\d{2})\]")
-CODE_FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)")
+# A code fence, also one that opens on the same line as a list item or inside a quote.
+CODE_FENCE = re.compile(r"(?:\s|>|[-*+]\s|\d+[.)]\s)*(`{3,}|~{3,})(.*)")
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 
 
