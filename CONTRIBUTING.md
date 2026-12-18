@@ -18,7 +18,20 @@ make install                                   # backend and frontend dependenci
 make dev ADAPTERS=fake                         # hot reload, no YouTube, Whisper or Claude needed
 ```
 
-`ADAPTERS=fake` swaps the three outside services (YouTube, Whisper, Claude) for fakes, so you can work on almost everything without downloads or API costs. See the README for the special fake Video ids that trigger each error.
+`ADAPTERS=fake` swaps the three outside services (YouTube, Whisper, Claude) for fakes, so you can work on almost everything without downloads or API costs. Frames are still extracted for real with ffmpeg, from the fixture video `backend/src/watchless/fixtures/video.mp4`.
+
+The fake Writer streams a canned Article. Some Video ids trigger a specific case:
+
+| Video id | What happens |
+|---|---|
+| `writeRefuse` | Claude refuses partway. |
+| `writeFailed` | Writing fails partway. |
+| `writeNoWifi` | The network drops partway. |
+| starts with `flaky` | Writing fails partway, but only the first time. |
+| starts with `silent` | The Video has no speech. |
+| starts with `slow` | The Article streams slowly enough to cancel. |
+
+`WATCHLESS_FAKE_CREDENTIALS=missing` makes the Anthropic credentials missing.
 
 ## Making a change
 
@@ -34,6 +47,14 @@ make dev ADAPTERS=fake                         # hot reload, no YouTube, Whisper
 
    It runs ruff (format and lint), pyright, pytest, svelte-check, eslint, the build and the Playwright tests. CI runs the same command.
 4. Keep changes focused: one concern per pull request, matching the existing style.
+
+### How the tests work
+
+Tests run the real server with the fake adapters. `backend/tests` goes through the HTTP API and the event stream; `frontend/e2e` drives the built page with Playwright.
+
+Every E2E test starts from a clean server, so specs run in any order. Specs import `test` and `expect` from `frontend/e2e/fixtures.ts`, not from `@playwright/test` (eslint rejects that import in specs). Its auto fixture calls `POST /api/test/reset` on both test servers before each test: the server lets a running Job finish, forgets it and empties the Library. The reset endpoint exists only with `WATCHLESS_ADAPTERS=fake`. `fixtures.ts` also exports `noKeysURL`, the second server without Anthropic credentials.
+
+The gate never loads the Whisper model. `cd backend && uv run pytest -m real` runs the opt-in real-model check (downloads `whisper-large-v3-turbo` on first use, needs the Apple GPU).
 
 ## Commit messages
 
