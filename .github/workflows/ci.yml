@@ -1,29 +1,45 @@
 name: CI
 
+# Changes to docs only skip CI.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'prompts/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'prompts/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# CI runs only the backend tests. Format, lint, typecheck, the build and the E2E tests run locally with make gate.
+# Apple Silicon: mlx-whisper installs only there, and Frames use VideoToolbox decoding.
+# A merge commit from a pull request is skipped: the pull request already ran CI on the merged code.
 jobs:
-  gate:
-    # Apple Silicon: mlx-whisper installs only there, and Frames use VideoToolbox decoding.
+  test:
+    if: ${{ github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request') }}
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
-      - uses: oven-sh/setup-bun@v2
+        with:
+          enable-cache: true
       - name: Install ffmpeg
         run: brew install ffmpeg
       - name: Install dependencies
-        run: make install
-      - name: Install Playwright browser
-        working-directory: frontend
-        run: bunx playwright install chromium
-      - name: Gate
-        run: make gate
+        run: cd backend && uv sync
+      - name: Test
+        run: cd backend && uv run pytest -q

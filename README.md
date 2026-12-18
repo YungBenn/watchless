@@ -210,7 +210,7 @@ The Whisper model is cached by Hugging Face in `~/.cache/huggingface`. Set `HF_H
 | `make install` | Installs backend (`uv sync`) and frontend (`bun install`) dependencies. |
 | `make run` | Builds the page if it is out of date, then starts the single server. It serves the API and the built page; neither Bun nor Node runs. |
 | `make dev` | Starts the backend plus the Vite dev server with hot reload (it prints its URL). Vite proxies `/api` to the backend. |
-| `make gate` | The full check every change must pass: backend format, lint (ruff), typecheck (pyright) and tests (pytest), frontend typecheck (svelte-check), lint (eslint) and build, then Playwright against the built page. CI runs it on every push and pull request. |
+| `make gate` | The full check every change must pass: backend format, lint (ruff), typecheck (pyright) and tests (pytest), frontend typecheck (svelte-check), lint (eslint) and build, then Playwright against the built page. Run it before you push: CI runs only the backend tests, on pull requests and pushes to `main`, except changes to docs only and pull request merge commits. |
 
 `make dev ADAPTERS=fake` runs without YouTube, Whisper or Claude. [CONTRIBUTING.md](CONTRIBUTING.md) lists the fake Video ids that trigger each error and explains how the tests work.
 
@@ -220,11 +220,10 @@ The Whisper model is cached by Hugging Face in `~/.cache/huggingface`. Set `HF_H
 backend/    FastAPI server, Job pipeline and Library store (Python 3.13)
 frontend/   Svelte 5 page and Playwright E2E tests
 docs/       Architecture, screenshots and the manual steps in human-actions.md
-design/     Design system export
-prompts/    Prompts used to make the design in Claude Design
+prompts/    Prompts used to make the first design in Claude Design
 ```
 
-Code, UI and docs use the terms in [GLOSSARY.md](GLOSSARY.md). [IDEA.md](IDEA.md) records the original idea, the decisions and the cost estimates.
+Code, UI and docs use the terms in [GLOSSARY.md](GLOSSARY.md). [IDEA.md](IDEA.md) records the original idea, the decisions, the cost estimates and the links to the design in Claude Design.
 
 ## Contributing
 

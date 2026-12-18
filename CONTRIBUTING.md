@@ -45,7 +45,7 @@ The fake Writer streams a canned Article. Some Video ids trigger a specific case
    make gate
    ```
 
-   It runs ruff (format and lint), pyright, pytest, svelte-check, eslint, the build and the Playwright tests. CI runs the same command.
+   It runs ruff (format and lint), pyright, pytest, svelte-check, eslint, the build and the Playwright tests. CI runs only the backend tests, so run `make gate` before you push.
 4. Keep changes focused: one concern per pull request, matching the existing style.
 
 ### How the tests work
