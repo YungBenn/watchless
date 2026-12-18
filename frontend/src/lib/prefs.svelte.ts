@@ -1,5 +1,5 @@
 export type Theme = 'system' | 'light' | 'dark';
-export type FontSize = '18' | '19' | '20';
+export type FontSize = '17' | '19' | '21';
 
 const read = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
   const value = localStorage.getItem(key);
@@ -9,13 +9,18 @@ const read = <T extends string>(key: string, allowed: readonly T[], fallback: T)
 /** Theme and reading font size, remembered in local storage. index.html applies the theme before first paint. */
 class Prefs {
   theme = $state<Theme>(read('wl-theme', ['system', 'light', 'dark'], 'system'));
-  size = $state<FontSize>(read('wl-size', ['18', '19', '20'], '19'));
+  size = $state<FontSize>(read('wl-size', ['17', '19', '21'], '19'));
 
-  setTheme(theme: Theme) {
-    this.theme = theme;
-    localStorage.setItem('wl-theme', theme);
-    if (theme === 'system') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.dataset.theme = theme;
+  /** The theme the page shows now: the OS setting until one is picked. */
+  get dark() {
+    return this.theme === 'dark' || (this.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
+  /** Switches between light and dark; from then on the choice wins over the OS setting. */
+  toggleTheme() {
+    this.theme = this.dark ? 'light' : 'dark';
+    localStorage.setItem('wl-theme', this.theme);
+    document.documentElement.dataset.theme = this.theme;
   }
 
   setSize(size: FontSize) {

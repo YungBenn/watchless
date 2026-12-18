@@ -3,14 +3,13 @@
 
   let dialog = $state<HTMLDialogElement>();
 
-  const KEYS: [string[], string][] = [
-    [['⌘', 'K'], 'Focus the link input or the Library search'],
-    [['['], 'Hide the sidebar'],
-    [[']'], 'Show the sidebar'],
-    [['⌘', '⇧', 'C'], 'Copy the Article as Markdown'],
-    [['←', '→'], 'Previous or next Frame in the viewer'],
-    [['Esc'], 'Close the viewer or a dialog'],
-    [['?'], 'Show this list'],
+  const KEYS: [string, string][] = [
+    ['Search the Library', '⌘K'],
+    ['Hide or show the Library rail', '[  ]'],
+    ['Copy the Article as Markdown', '⌘⇧C'],
+    ['Previous or next Frame', '←  →'],
+    ['Close', 'esc'],
+    ['Show this list', '?'],
   ];
 
   $effect(() => {
@@ -19,15 +18,56 @@
   });
 </script>
 
-<dialog class="wl-dialog shortcuts" bind:this={dialog} aria-labelledby="shortcuts-title" onclose={() => (ui.shortcuts = false)}>
-  <h2 class="wl-dialog__title" id="shortcuts-title">Keyboard shortcuts</h2>
-  <dl class="shortcuts__list">
-    {#each KEYS as [keys, what] (what)}
-      <dt class="wl-kbd-group">{#each keys as k (k)}<kbd class="wl-kbd">{k}</kbd>{/each}</dt>
-      <dd>{what}</dd>
+<dialog class="dialog keys" bind:this={dialog} aria-labelledby="keys-title" onclose={() => (ui.shortcuts = false)}>
+  <div class="keys__head">
+    <h2 id="keys-title">Keyboard shortcuts</h2>
+    <button class="esc" type="button" onclick={() => dialog?.close()}>esc</button>
+  </div>
+  <dl>
+    {#each KEYS as [what, key] (what)}
+      <div class="keys__row">
+        <dt>{what}</dt>
+        <dd><kbd class="kbd">{key}</kbd></dd>
+      </div>
     {/each}
   </dl>
-  <div class="wl-dialog__actions">
-    <button class="wl-btn wl-btn--secondary" type="button" onclick={() => dialog?.close()}>Close</button>
-  </div>
 </dialog>
+
+<style>
+  .keys {
+    max-width: 440px;
+    padding: 24px 28px;
+  }
+  .keys__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+  }
+  .keys h2 {
+    font-size: 18px;
+  }
+  dl {
+    margin: 0;
+  }
+  .keys__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+  }
+  dt {
+    color: var(--sec);
+  }
+  dd {
+    margin: 0;
+  }
+  .kbd {
+    color: var(--ink);
+    font-weight: 500;
+    white-space: pre;
+  }
+</style>

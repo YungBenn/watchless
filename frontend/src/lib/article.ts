@@ -22,13 +22,14 @@ export function renderArticle(markdown: string, videoId: string, frames: Frame[]
     if (!frame) return '';
     const src = `/api/library/${videoId}/frames/${frame.file}`;
     return (
-      `\n\n<figure class="wl-figure"><button type="button" class="wl-figure__frame" data-frame="${frame.index}" aria-label="Open Frame ${frame.index} full size">` +
+      `\n\n<figure><button type="button" class="frame" data-frame="${frame.index}" aria-label="Open Frame ${frame.index} full size">` +
       `<img src="${src}" alt="Frame ${frame.index} at ${clock(frame.time)}" loading="lazy"></button>` +
-      `<figcaption><span class="wl-figure__num">Frame ${frame.index}</span><span>${clock(frame.time)}</span></figcaption></figure>\n\n`
+      `<figcaption><span class="mono">${clock(frame.time)}</span><span>Frame ${frame.index}</span></figcaption></figure>\n\n`
     );
   });
   // ponytail: re-parses the whole Article per chunk; fine up to long Articles, diff render if it ever lags.
-  const html = marked.parse(source + (caret ? '<span class="wl-caret"></span>' : ''), { async: false });
+  // The caret follows the last word, not a new line.
+  const html = marked.parse(caret ? `${source.trimEnd()}<span class="caret"></span>` : source, { async: false });
   return decorate(DOMPurify.sanitize(html), videoId);
 }
 
@@ -48,7 +49,7 @@ function decorate(html: string, videoId: string): string {
     for (const m of value.matchAll(TIMESTAMP)) {
       const [, h = '0', min, sec] = m;
       const a = document.createElement('a');
-      a.className = 'wl-ts';
+      a.className = 'ts';
       a.href = `https://www.youtube.com/watch?v=${videoId}&t=${Number(h) * 3600 + Number(min) * 60 + Number(sec)}s`;
       a.target = '_blank';
       a.rel = 'noopener';
@@ -67,18 +68,19 @@ export interface TocEntry {
   id: string;
   title: string;
   sub: boolean;
+  /** The heading's timestamp, as shown, if it has one. */
+  at: string | null;
 }
 
 /** The sections of rendered Article HTML, for the table of contents. */
 export function tocOf(html: string): TocEntry[] {
   const doc = document.createElement('template');
   doc.innerHTML = html;
-  doc.content.querySelectorAll('.wl-ts').forEach((a) => a.remove());
-  return [...doc.content.querySelectorAll('h2, h3')].map((h) => ({
-    id: h.id,
-    title: (h.textContent ?? '').trim(),
-    sub: h.tagName === 'H3',
-  }));
+  return [...doc.content.querySelectorAll('h2, h3')].map((h) => {
+    const stamp = h.querySelector('.ts');
+    stamp?.remove();
+    return { id: h.id, title: (h.textContent ?? '').trim(), sub: h.tagName === 'H3', at: stamp?.textContent ?? null };
+  });
 }
 
 const words = new Intl.Segmenter(undefined, { granularity: 'word' });
@@ -87,6 +89,36 @@ const words = new Intl.Segmenter(undefined, { granularity: 'word' });
 export function readingStats(markdown: string) {
   const count = [...words.segment(markdown.replace(MARKER, ''))].filter((s) => s.isWordLike).length;
   return { words: count, minutes: Math.max(1, Math.round(count / 230)) };
+}
+
+/** The Article's `# Title` line apart from the rest, so the page can set the title and its facts above the text. */
+export function splitTitle(markdown: string) {
+  const m = markdown.match(/^\s*# (.+)\n?/);
+  return m ? { title: m[1].trim(), body: markdown.slice(m[0].length) } : { title: '', body: markdown };
+}
+
+/** Markdown inline syntax, Frame markers and timestamps removed, for one-line excerpts. */
+const plain = (md: string) =>
+  md
+    .replace(MARKER, '')
+    .replace(TIMESTAMP, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`>#]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/ ([.,;:!?])/g, '$1')
+    .trim();
+
+/** The first paragraph of a section (`section-<n>`, as renderArticle numbers them), or of the Article. */
+export function excerptOf(markdown: string, section = '') {
+  const lines = markdown.split('\n');
+  const headings = lines.flatMap((l, i) => (/^#{2,3} /.test(l) ? [i] : []));
+  const n = Number(section.replace('section-', ''));
+  const from = n > 0 && headings[n - 1] !== undefined ? headings[n - 1] + 1 : 0;
+  const text = lines.slice(from).find((l) => l.trim() && !/^(#|\[\[F|!|\||-{3}|```)/.test(l.trim())) ?? '';
+  const stamp = text.match(/\[((?:\d+:)?\d{1,2}:\d{2})\]/)?.[1] ?? null;
+  // Which `##` part the section belongs to, counting from 1; 0 before the first.
+  const part = lines.slice(0, from).filter((l) => l.startsWith('## ')).length;
+  return { text: plain(text), stamp, part };
 }
 
 /** `Article title.md` for the download. */

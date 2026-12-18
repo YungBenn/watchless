@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from './fixtures';
+import { expect, readingView, test, type APIRequestContext, type Page } from './fixtures';
 
 const SECTIONS = Array.from({ length: 12 }, (_, i) => `## Part ${i + 1} [0:0${i % 10}]\n\n${'word '.repeat(150)}\n\n`);
 
@@ -32,7 +32,7 @@ async function driven(page: Page) {
     };
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Turning the video into an article' })).toBeVisible();
+  await expect(page.locator('.stage[data-stage="transcribe"]')).toHaveClass(/is-running/);
   return (event: string, data: unknown) =>
     page.evaluate(
       ([e, d]) =>
@@ -43,11 +43,12 @@ async function driven(page: Page) {
     );
 }
 
-test('progress shows in the tab title, the sidebar and a live region', async ({ page }) => {
+test('progress shows in the tab title, the bar on other pages and a live region', async ({ page }) => {
   const emit = await driven(page);
   await expect(page).toHaveTitle('Transcribing 42% · Watchless');
-  const live = page.locator('.side__live');
-  await expect(live).toHaveText('Transcribing 42%');
+  await expect(page.locator('.stage[data-stage="transcribe"] .stage__status')).toHaveText('42%');
+  const live = page.locator('.live');
+  await expect(live).toHaveCount(0); // the Job's own page shows it already
   const region = page.locator('[role="status"][aria-live="polite"]');
   await expect(region).toHaveText('Transcribing 40%');
 
@@ -57,9 +58,12 @@ test('progress shows in the tab title, the sidebar and a live region', async ({ 
   await emit('progress', { stage: 'transcribe', progress: 0.5 });
   await expect(region).toHaveText('Transcribing 50%');
 
-  // The sidebar status stays in other views.
-  await page.getByRole('button', { name: 'New video' }).click();
-  await expect(live).toBeVisible();
+  // Other pages show it in the bar, and it leads back to the Job.
+  await page.getByRole('link', { name: 'Watchless home' }).click();
+  await expect(live).toHaveText('Transcribing 50%');
+  await live.click();
+  await expect(page.locator('.stage[data-stage="transcribe"]')).toHaveClass(/is-running/);
+  await page.getByRole('link', { name: 'Watchless home' }).click();
 
   await emit('done', {});
   await expect(page).toHaveTitle('Watchless');
@@ -73,7 +77,7 @@ test('the view follows streaming text until I scroll up, then offers Jump to lat
   await emit('stage', { stage: 'transcribe', status: 'done' });
   await emit('stage', { stage: 'write', status: 'running' });
   const jump = page.getByRole('button', { name: 'Jump to latest' });
-  const toc = page.getByRole('navigation', { name: 'Table of contents' });
+  const article = page.locator('article.prose');
   const atEnd = () => page.evaluate(() => document.documentElement.scrollHeight - scrollY - innerHeight < 80);
 
   let sent = 0;
@@ -83,7 +87,7 @@ test('the view follows streaming text until I scroll up, then offers Jump to lat
   await stream(3);
   await expect.poll(atEnd).toBe(true);
   await expect(jump).toHaveCount(0);
-  await expect(toc.getByRole('link')).toHaveText(['Part 1', 'Part 2', 'Part 3']);
+  await expect(article.getByRole('heading', { level: 2 })).toHaveText(['Part 1 0:00', 'Part 2 0:01', 'Part 3 0:02']);
 
   // Scrolling up stops following; new text no longer moves the view.
   await page.mouse.wheel(0, -600);
@@ -91,7 +95,7 @@ test('the view follows streaming text until I scroll up, then offers Jump to lat
   const y = await page.evaluate(() => scrollY);
   await stream(3);
   expect(await page.evaluate(() => scrollY)).toBe(y);
-  await expect(toc.getByRole('link')).toHaveCount(6);
+  await expect(article.getByRole('heading', { level: 2 })).toHaveCount(6);
 
   // Jump to latest follows again.
   await jump.click();
@@ -103,12 +107,14 @@ test('the view follows streaming text until I scroll up, then offers Jump to lat
 
 test('refreshing mid-Job reconnects and catches up to the finished Article', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  // A slow Video, so the reload lands while the Job still runs.
+  await page.getByLabel('YouTube link').fill('https://youtu.be/slow_reload');
   await page.getByRole('button', { name: 'Read it' }).click();
-  await expect(page.locator('.side__live')).toBeVisible();
+  await expect(page.locator('.stage').first()).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
-  await expect(page.locator('article.wl-prose')).toContainText('The cut to ink');
+  await expect(page.locator('.stage[data-stage="write"]')).toBeVisible();
+  await expect(readingView(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('article.prose')).toContainText('The cut to ink');
   await expect(page).toHaveTitle('Watchless');
 });
 
@@ -139,14 +145,14 @@ test('a dropped stream that missed the end of the Job catches up once, then stop
   await page.getByLabel('YouTube link').fill('https://youtu.be/slow_drop01');
   await page.getByRole('button', { name: 'Read it' }).click();
   await expect.poll(() => tries.count).toBeGreaterThan(1);
-  await expect(page.getByRole('heading', { name: 'Turning the video into an article' })).toBeVisible();
+  await expect(page.locator('.stage').first()).toBeVisible();
 
   // The Job ends while the page is disconnected, so its last event never arrives.
   const status = async () => ((await (await request.get('/api/jobs/current')).json()) as { status: string }).status;
   await expect.poll(status, { timeout: 20_000 }).toBe('done');
   await restore();
-  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
-  await expect(page.locator('article.wl-prose')).toContainText("Don't watch it. Read it.");
+  await expect(readingView(page)).toBeVisible();
+  await expect(page.locator('article.prose')).toContainText("Don't watch it. Read it.");
 
   // The finished snapshot closes the stream: no reconnecting every few seconds.
   const after = streams;
@@ -160,12 +166,12 @@ test('a server restart mid-Job leaves the page on what the server has now', asyn
   await page.getByLabel('YouTube link').fill('https://youtu.be/slow_restrt');
   await page.getByRole('button', { name: 'Read it' }).click();
   await expect.poll(() => tries.count).toBeGreaterThan(1);
-  await expect(page.locator('.side__live')).toBeVisible();
+  await expect(page.locator('.stage').first()).toBeVisible();
 
   // The server comes back without the Job: the stream is refused, and the page reads the state.
   await request.post('/api/test/reset');
   await restore();
-  await expect(page.locator('.wl-pipe')).toHaveCount(0);
-  await expect(page.locator('.side__live')).toHaveCount(0);
+  await expect(page.locator('.stage')).toHaveCount(0);
+  await expect(page.locator('.live')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Read it' })).toBeVisible();
 });

@@ -11,10 +11,10 @@ for (const [id, message] of CASES) {
     await page.getByLabel('YouTube link').fill(`https://youtu.be/${id}`);
     await page.getByRole('button', { name: 'Read it' }).click();
 
-    await expect(page.getByRole('heading', { name: "Couldn't finish" })).toBeVisible();
-    const download = page.locator('.wl-step[data-stage="download"]');
+    await expect(page.getByRole('heading', { name: "Couldn't finish the download" })).toBeVisible();
+    const download = page.locator('.stage[data-stage="download"]');
     await expect(download).toHaveClass(/is-failed/);
-    await expect(download.locator('.wl-step__detail')).toHaveText(message);
-    await expect(page.locator('.wl-step[data-stage="transcribe"]')).toHaveClass(/is-waiting/);
+    await expect(download.locator('.stage__detail')).toHaveText(message);
+    await expect(page.locator('.stage[data-stage="transcribe"]')).toHaveClass(/is-waiting/);
   });
 }

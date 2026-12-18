@@ -1,150 +1,345 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import { getEntry, type LibraryDetail } from './lib/api';
-  import { duration, inlineFrames, readingStats } from './lib/article';
+  import { STAGE_LABELS } from './lib/api';
+  import { duration } from './lib/article';
   import { library } from './lib/library.svelte';
   import { ui } from './lib/ui.svelte';
-  import Icon, { type IconName } from './Icon.svelte';
+  import ContinueStack from './ContinueStack.svelte';
+  import Icon from './Icon.svelte';
+  import Setup from './Setup.svelte';
   import SubmitPanel from './SubmitPanel.svelte';
+  import TopBar from './TopBar.svelte';
 
-  let { children }: { children?: Snippet } = $props();
+  let { credentials, checking, onCheck }: { credentials: boolean; checking: boolean; onCheck: () => void } = $props();
 
-  const STEPS: { icon: IconName; title: string; text: string }[] = [
-    { icon: 'download', title: 'Download', text: 'The video at 720p, kept on your Mac only until it has been read.' },
-    { icon: 'audio-lines', title: 'Transcribe', text: 'Whisper turns the audio into timed text on the Apple GPU. No captions needed.' },
-    { icon: 'scan-eye', title: 'Analyze screens', text: 'A Frame at every scene change, so slides, code and charts are kept.' },
-    { icon: 'pen-line', title: 'Write', text: 'Claude writes the Article with every point, and it streams in live.' },
-  ];
-
+  // An empty Library gets the first-run page: the pitch, and where read Videos will show up.
+  let empty = $derived(library.loaded && !library.entries.length);
   let shelf = $derived(library.entries.filter((e) => !e.active));
-
-  // The newest finished Article, shown as a real excerpt: what Watchless makes, from your own Library.
-  let latest = $state<LibraryDetail | null>(null);
-  let latestId = $derived(shelf.find((e) => e.state === 'complete')?.videoId);
-  $effect(() => {
-    const id = latestId;
-    if (!id) return void (latest = null);
-    let live = true;
-    getEntry(id)
-      .then((e) => live && (latest = e))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  });
-
-  const TS = /\[(?:\d+:)?\d{1,2}:\d{2}\]/;
-  const plain = (md: string) =>
-    md
-      .replace(/\[\[F\d+\]\]/g, '')
-      .replace(/\[(?:\d+:)?\d{1,2}:\d{2}\]/g, '')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .replace(/[*_`>#]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-  let excerpt = $derived.by(() => {
-    if (!latest) return null;
-    const lines = latest.article.split('\n');
-    const title = plain(lines.find((l) => l.startsWith('# ')) ?? latest.title);
-    const at = lines.findIndex((l) => l.startsWith('## '));
-    const heading = at >= 0 ? lines[at] : '';
-    const body = lines.slice(at + 1).find((l) => l.trim() && !/^(#|\[\[F|!|\||-{3})/.test(l.trim())) ?? '';
-    const frame = inlineFrames(latest.article, latest.frames)[0];
-    return {
-      title,
-      heading: plain(heading),
-      stamp: heading.match(TS)?.[0].slice(1, -1) ?? null,
-      body: plain(body),
-      frame: frame ? `/api/library/${latest.videoId}/frames/${frame.file}` : null,
-      minutes: readingStats(latest.article).minutes,
-    };
-  });
-
-  function open(id: string) {
-    library.open(id);
-    if (!matchMedia('(min-width: 769px)').matches) ui.sidebar = false;
-  }
 </script>
 
-<div class="home">
-  <section class="home__hero" class:has-excerpt={!!excerpt}>
-    <div class="home__intro">
-      <h1 class="home__title">Don't watch it.<br /><em>Read it.</em></h1>
-      <p class="home__lede">
-        Paste a YouTube link and get the whole video as an Article: every point, example and number, timestamps that open the
-        video, and the slides placed where they're discussed.
-      </p>
-      {@render children?.()}
-      <SubmitPanel />
-      <ul class="home__facts" aria-label="What to expect">
-        <li><Icon name="audio-lines" class="wl-icon--sm" />Works without captions</li>
-        <li><Icon name="scan-eye" class="wl-icon--sm" />Reads the screen too</li>
-        <li><Icon name="pen-line" class="wl-icon--sm" />About 5 to 10 min for an hour of video</li>
-      </ul>
-    </div>
-
-    {#if excerpt && latest}
-      {@const id = latest.videoId}
-      <div class="home__excerpt">
-        <p class="home__kicker">Newest in your Library</p>
-        <div class="excerpt" inert>
-          {#if excerpt.frame}<img class="excerpt__frame" src={excerpt.frame} alt="" />{/if}
-          <div class="excerpt__text">
-            <p class="excerpt__meta">{latest.channel} · {excerpt.minutes} min read</p>
-            <p class="excerpt__title">{excerpt.title}</p>
-            {#if excerpt.heading}
-              <p class="excerpt__heading">
-                {excerpt.heading}{#if excerpt.stamp}<span class="wl-ts">{excerpt.stamp}</span>{/if}
+<div class="page">
+  <TopBar />
+  <main id="main" tabindex="-1" class="home" class:first={empty}>
+    {#if !credentials}
+      <div class="home__setup"><Setup {checking} {onCheck} /></div>
+    {:else}
+      <div class="home__top">
+        <section class="hero">
+          <div class="hero__head">
+            <p class="hero__kicker mono">YouTube → Article</p>
+            <h1>Don't watch it.<br /><span class="marker">Read it.</span></h1>
+            {#if empty}
+              <p class="hero__lede">
+                Paste a YouTube link and get the whole video as an Article: every point, example and number, timestamps
+                that open the video, and the slides placed where they're discussed.
               </p>
             {/if}
-            {#if excerpt.body}<p class="excerpt__body">{excerpt.body}</p>{/if}
           </div>
-        </div>
-        <button class="wl-btn wl-btn--secondary home__continue" type="button" onclick={() => open(id)}>
-          Continue reading <Icon name="arrow-right" />
-        </button>
+          <SubmitPanel />
+          {#if empty}
+            <p class="hero__empty">
+              <Icon name="book" size={20} />
+              <span>Your Library is empty. Every Video you read is kept here, searchable with <span class="kbd">⌘K</span></span>
+            </p>
+          {/if}
+        </section>
+        {#if !empty}<ContinueStack />{/if}
       </div>
-    {/if}
-  </section>
 
-  {#if shelf.length}
-    <section class="home__shelf" aria-labelledby="shelf-title">
-      <div class="home__shelfhead">
-        <h2 id="shelf-title">Your Library</h2>
-        <span class="wl-num">{shelf.length}</span>
-      </div>
-      <ul class="shelf">
-        {#each shelf.slice(0, 8) as entry (entry.videoId)}
-          <li>
-            <button class="shelf__card" type="button" onclick={() => open(entry.videoId)}>
-              <span class="shelf__thumb">
-                <img src={entry.thumbnail} alt="" loading="lazy" />
-                <span class="wl-thumb__time">{duration(entry.duration)}</span>
-              </span>
-              <span class="shelf__title">{entry.title}</span>
-              <span class="shelf__meta">
-                <span>{entry.channel}</span>
-                {#if entry.state !== 'complete'}<span class="shelf__state is-{entry.state}">{entry.state}</span>{/if}
-              </span>
+      {#if shelf.length}
+        <section class="shelf" aria-labelledby="shelf-title">
+          <div class="shelf__head">
+            <h2 id="shelf-title">Recently read <span class="mono shelf__count">{shelf.length}</span></h2>
+            <button type="button" onclick={() => (ui.palette = true)}>
+              <span class="shelf__all">Open Library</span><span class="shelf__see">See all</span> →
             </button>
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {:else}
-    <section class="home__how" aria-labelledby="how-title">
-      <h2 id="how-title" class="home__kicker">How a video becomes an Article</h2>
-      <ol class="how">
-        {#each STEPS as step, i (step.title)}
-          <li>
-            <span class="how__icon"><Icon name={step.icon} /></span>
-            <span class="how__n wl-num">{i + 1}</span>
-            <h3>{step.title}</h3>
-            <p>{step.text}</p>
-          </li>
-        {/each}
-      </ol>
-    </section>
-  {/if}
+          </div>
+          <ul>
+            {#each shelf.slice(0, 4) as entry (entry.videoId)}
+              <li>
+                <button class="shelf__item" type="button" onclick={() => ui.open(entry.videoId)}>
+                  <span class="thumb shelf__thumb">
+                    <img src={entry.thumbnail} alt="" loading="lazy" />
+                    <span class="thumb__len">{duration(entry.duration)}</span>
+                  </span>
+                  <span class="shelf__text">
+                    <span class="shelf__title">{entry.title}</span>
+                    <span class="shelf__meta">
+                      {entry.channel}{#if entry.state === 'partial'}&nbsp;· Partial{:else if entry.nextStage}&nbsp;· Stopped before {STAGE_LABELS[entry.nextStage]}{/if}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+    {/if}
+  </main>
 </div>
+
+<style>
+  .page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .home {
+    flex: 1;
+    padding: 72px 120px 48px;
+  }
+  .home__setup {
+    display: flex;
+    justify-content: center;
+    padding-top: 24px;
+  }
+  .home__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 64px;
+  }
+  .hero {
+    flex: 999 1 560px;
+    min-width: 0;
+    max-width: 760px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+  .hero__head {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .hero__kicker {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--sec);
+  }
+  h1 {
+    font-size: 96px;
+    line-height: 92px;
+    font-weight: 600;
+    letter-spacing: -0.045em;
+  }
+  .marker {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 0 14px 4px 10px;
+    border-radius: 4px 10px 6px 12px;
+    background: var(--hl);
+    color: var(--on-hl);
+    transform: rotate(-1.2deg);
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+  .hero__lede {
+    max-width: 560px;
+    font-size: 18px;
+    line-height: 28px;
+    color: var(--sec);
+  }
+  .hero__empty {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+    color: var(--sec);
+  }
+  .hero__empty :global(svg) {
+    flex-shrink: 0;
+  }
+  .hero__empty .kbd {
+    color: var(--ink);
+  }
+
+  /* The first run: one centred column. */
+  .first {
+    padding-top: 96px;
+  }
+  .first .home__top {
+    justify-content: center;
+  }
+  .first .hero {
+    flex: 0 1 720px;
+  }
+  .first h1 {
+    font-size: 88px;
+    line-height: 86px;
+  }
+
+  .shelf {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-top: 56px;
+  }
+  .shelf__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  h2 {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .shelf__count {
+    padding-left: 4px;
+    font-size: 12px;
+    color: var(--mut);
+  }
+  .shelf__head button {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--sec);
+  }
+  .shelf__head button:hover {
+    color: var(--ink);
+  }
+  .shelf__see {
+    display: none;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px 32px;
+  }
+  li {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+  .shelf__item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    text-align: left;
+  }
+  .shelf__thumb {
+    width: 96px;
+  }
+  .shelf__text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .shelf__title {
+    font-size: 14px;
+    line-height: 19px;
+    font-weight: 500;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .shelf__item:hover .shelf__title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .shelf__meta {
+    font-size: 13px;
+    color: var(--sec);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 1100px) {
+    .home {
+      padding: 56px 40px 48px;
+    }
+    h1 {
+      font-size: 80px;
+      line-height: 78px;
+    }
+  }
+  @media (max-width: 720px) {
+    .home,
+    .first {
+      padding: 36px 20px 48px;
+    }
+    .home__top {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 36px;
+    }
+    .hero {
+      flex: none;
+      gap: 28px;
+    }
+    .hero__head {
+      gap: 16px;
+    }
+    .hero__kicker {
+      font-size: 12px;
+    }
+    h1,
+    .first h1 {
+      font-size: 54px;
+      line-height: 54px;
+    }
+    .marker {
+      padding: 0 10px 3px 8px;
+      border-radius: 3px 8px 5px 9px;
+      transform: rotate(-1.5deg);
+    }
+    .hero__lede {
+      font-size: 16px;
+      line-height: 25px;
+    }
+    .shelf {
+      gap: 0;
+      padding-top: 32px;
+    }
+    .shelf__head {
+      padding-bottom: 12px;
+    }
+    .shelf__head button {
+      height: 32px;
+    }
+    .shelf__all {
+      display: none;
+    }
+    .shelf__see {
+      display: inline;
+    }
+    ul {
+      flex-direction: column;
+      gap: 0;
+    }
+    li {
+      flex: none;
+      border-bottom: 1px solid var(--line);
+    }
+    li:nth-child(4) {
+      display: none;
+    }
+    .shelf__item {
+      padding: 12px 0;
+    }
+    .shelf__thumb {
+      width: 80px;
+    }
+    .shelf__title {
+      font-size: 15px;
+      line-height: 20px;
+    }
+  }
+</style>

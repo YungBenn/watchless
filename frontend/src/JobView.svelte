@@ -1,36 +1,47 @@
 <script lang="ts">
-  import { ApiError, getEntry, type JobSnapshot, type LibraryDetail, type StageName, type StageStatus } from './lib/api';
-  import { entryReading } from './lib/article';
+  import { ApiError, STAGE_LABELS, type JobSnapshot, type StageName } from './lib/api';
+  import { duration } from './lib/article';
   import { job as jobs } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
-  import Reading from './Reading.svelte';
-  import Icon, { type IconName } from './Icon.svelte';
+  import { ui } from './lib/ui.svelte';
+  import Article from './Article.svelte';
+  import Setup from './Setup.svelte';
+  import TopBar from './TopBar.svelte';
 
-  let { job }: { job: JobSnapshot } = $props();
+  /** The current Job: its Stages on the left, the Article streaming in on the right. */
+  let {
+    job,
+    credentials,
+    checking,
+    onCheck,
+  }: { job: JobSnapshot; credentials: boolean; checking: boolean; onCheck: () => void } = $props();
 
-  const STAGES: Record<StageName, { label: string; icon: IconName; detail: string }> = {
-    download: { label: 'Download', icon: 'download', detail: '720p video with audio' },
-    transcribe: { label: 'Transcribe', icon: 'audio-lines', detail: 'Transcribed locally from the audio' },
-    frames: { label: 'Analyze screens', icon: 'scan-eye', detail: 'A Frame at each scene change' },
-    write: { label: 'Write article', icon: 'pen-line', detail: "Streams in as it's written" },
-  };
-  const STATUS: Record<StageStatus, string> = {
-    waiting: 'Waiting',
-    running: 'Running',
-    done: 'Done',
-    failed: 'Failed',
-  };
-
+  const NOUN: Record<StageName, string> = { download: 'download', transcribe: 'Transcript', frames: 'Frames', write: 'Article' };
   const pct = (p: number) => Math.round(p * 100);
+
   let video = $derived(library.entries.find((e) => e.videoId === job.videoId));
+  let language = $derived(job.language ? new Intl.DisplayNames(undefined, { type: 'language' }).of(job.language) : null);
   let overall = $derived(job.stages.reduce((sum, s) => sum + s.progress, 0) / job.stages.length);
-  const TITLES: Record<JobSnapshot['status'], string> = {
-    running: 'Turning the video into an article',
-    done: 'Article ready',
-    failed: "Couldn't finish",
-    cancelled: 'Cancelled',
-  };
-  let title = $derived(TITLES[job.status]);
+  let at = $derived(Math.max(0, job.stages.findIndex((s) => s.status !== 'done')));
+  let running = $derived(job.status === 'running');
+  let headline = $derived(
+    { running: `Stage ${at + 1} of 4`, done: 'Done', failed: `Stopped at Stage ${at + 1}`, cancelled: `Cancelled at Stage ${at + 1}` }[job.status],
+  );
+  let sections = $derived((job.article.match(/^## /gm) ?? []).length);
+
+  function detail(name: StageName) {
+    const stage = job.stages.find((s) => s.name === name)!;
+    if (stage.status === 'failed' && job.error) return job.error.message;
+    if (name === 'download') return '720p video with audio';
+    if (name === 'transcribe') return `Transcribed locally from the audio${language ? ` · ${language}` : ''}`;
+    if (name === 'frames') return job.frames.length ? `${job.frames.length} Frames, one at each scene change` : 'A Frame at each scene change';
+    return stage.status === 'running' && sections ? `Section ${sections} · streams in as it's written` : "Streams in as it's written";
+  }
+  function status(name: StageName) {
+    const stage = job.stages.find((s) => s.name === name)!;
+    if (stage.status === 'running') return name === 'write' || !stage.progress ? 'Live' : `${pct(stage.progress)}%`;
+    return { done: 'Done ✓', failed: 'Failed', waiting: 'Waiting' }[stage.status];
+  }
 
   // Cancel asks first, so a misclick never stops a good Job.
   let dialog = $state<HTMLDialogElement>();
@@ -42,145 +53,458 @@
       await jobs.cancel();
       dialog?.close();
     } catch (e) {
-      failure = e instanceof ApiError ? e.message : 'Could not cancel the job.';
+      failure = e instanceof ApiError ? e.message : 'Could not cancel the Job.';
     } finally {
       stopping = false;
     }
   }
-  // A Regenerate shows the old Article until the new one is whole, and a failed or cancelled one
-  // keeps it: the Library entry is only replaced on success, so it is read again when the Job ends.
-  let stored = $state<LibraryDetail | null>(null);
-  let regenerating = $derived(job.kind === 'regenerate' && job.status !== 'done');
-  $effect(() => {
-    // Reads job.status itself, not `regenerating`, so it runs again when the Regenerate ends.
-    const { videoId, kind, status } = job;
-    if (kind !== 'regenerate' || status === 'done') return;
-    let live = true;
-    getEntry(videoId)
-      .then((entry) => live && (stored = entry))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  });
 
   // A Job that wrote some text left a Partial Article, which only Regenerate can replace.
   let action = $derived<'resume' | 'regenerate'>(job.kind === 'regenerate' || job.article ? 'regenerate' : 'resume');
+  let next = $derived(STAGE_LABELS[job.stages[at].name]);
   async function again() {
     failure = '';
     try {
       await jobs.start({ videoId: job.videoId, action });
     } catch (e) {
-      failure = e instanceof ApiError ? e.message : 'Could not start the job.';
+      failure = e instanceof ApiError ? e.message : 'Could not start the Job.';
     }
   }
 </script>
 
-<section class="wl-pipe" aria-labelledby="pipe-title">
-  <div class="wl-pipe__head pipe__head">
-    {#if video && !job.article}<span class="pipe__thumb"><img src={video.thumbnail} alt="" /></span>{/if}
-    <div class="pipe__what">
-      <h2 class="wl-pipe__title" id="pipe-title">{title}</h2>
-      {#if video}<p class="pipe__video">{video.title}</p>{/if}
-    </div>
-    <span class="wl-pipe__total pipe__total wl-num">{pct(overall)}<small>%</small></span>
-  </div>
-  <div
-    class="wl-bar"
-    class:is-done={job.status === 'done'}
-    class:is-failed={job.status === 'failed'}
-    role="progressbar"
-    aria-label="Overall"
-    aria-valuemin="0"
-    aria-valuemax="100"
-    aria-valuenow={pct(overall)}
-  >
-    <div class="wl-bar__fill" style:width="{pct(overall)}%"></div>
-  </div>
-  <ol class="wl-steps">
-    {#each job.stages as stage (stage.name)}
-      {@const info = STAGES[stage.name]}
-      <li
-        class="wl-step is-{stage.status}"
-        data-stage={stage.name}
-        aria-current={stage.status === 'running' ? 'step' : undefined}
-      >
-        <span class="wl-step__marker">
-          <Icon name={stage.status === 'done' ? 'check' : stage.status === 'failed' ? 'x' : info.icon} />
+<div class="page">
+  <TopBar title={video?.title ?? 'Processing'}>
+    {#snippet actions()}
+      {#if running}
+        <button class="pill cancel-sm" type="button" onclick={() => ((failure = ''), dialog?.showModal())}>Cancel</button>
+      {/if}
+    {/snippet}
+  </TopBar>
+
+  <main id="main" tabindex="-1" class="job">
+    <section class="progress" aria-label="Progress">
+      <div class="video">
+        <span class="thumb video__thumb">
+          {#if video}<img src={video.thumbnail} alt="" /><span class="thumb__len">{duration(video.duration)}</span>{/if}
         </span>
-        <div class="wl-step__body">
-          <div class="wl-step__name">{info.label}</div>
-          <div class="wl-step__detail">
-            {stage.status === 'failed' && job.error ? job.error.message : info.detail}
+        <div class="video__text">
+          <p class="video__title">{video?.title ?? ''}</p>
+          <p class="video__meta">{[video?.channel, language].filter(Boolean).join(' · ')}</p>
+        </div>
+      </div>
+
+      <div class="stages">
+        <div class="stages__head">
+          <p class="total">{pct(overall)}<span>%</span></p>
+          <p class="headline">{headline}</p>
+        </div>
+        <div
+          class="bar"
+          class:is-failed={job.status === 'failed'}
+          role="progressbar"
+          aria-label="Overall"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={pct(overall)}
+        >
+          <div style:width="{pct(overall)}%"></div>
+        </div>
+        <ol>
+          {#each job.stages as stage, i (stage.name)}
+            <li class="stage is-{stage.status}" data-stage={stage.name} aria-current={stage.status === 'running' ? 'step' : undefined}>
+              <span class="mono stage__num">{String(i + 1).padStart(2, '0')}</span>
+              <span class="stage__body">
+                <span class="stage__name">{STAGE_LABELS[stage.name]}</span>
+                <span class="stage__detail">{detail(stage.name)}</span>
+              </span>
+              <span class="mono stage__status">
+                {#if stage.status === 'running'}<span class="dot" aria-hidden="true"></span>{/if}{status(stage.name)}
+              </span>
+            </li>
+          {/each}
+        </ol>
+      </div>
+    </section>
+
+    <section class="work" aria-label="Article">
+      <div class="work__head">
+        <p class="label">{running ? (job.article ? 'Article · writing' : 'Article') : 'Job'}</p>
+        {#if running}
+          <button class="pill cancel-lg" type="button" onclick={() => ((failure = ''), dialog?.showModal())}>Cancel</button>
+        {/if}
+      </div>
+
+      {#if !running}
+        <div class="stopped">
+          <h1>
+            {#if job.status === 'done'}Article ready{:else if job.status === 'cancelled'}Job cancelled{:else}Couldn't finish the {NOUN[
+                job.error?.stage ?? 'write'
+              ]}{/if}
+          </h1>
+          {#if job.status === 'failed' && job.error}<p class="stopped__body">{job.error.message}</p>{/if}
+          {#if job.status === 'cancelled'}
+            <p class="stopped__body">You stopped this Job before it finished. {action === 'resume' ? `Resume picks up at ${next}.` : ''}</p>
+          {/if}
+          {#if failure && !dialog?.open}<p class="stopped__failure" role="alert">{failure}</p>{/if}
+          <div class="stopped__actions">
+            {#if job.status === 'done'}
+              <button class="btn" type="button" onclick={() => ui.open(job.videoId)}>Read the Article</button>
+            {:else}
+              <button class="btn" type="button" onclick={again}>{action === 'regenerate' ? 'Regenerate' : `Resume from ${next}`}</button>
+            {/if}
+            <button class="btn btn--quiet" type="button" onclick={() => ui.home()}>Back to Library</button>
           </div>
-          {#if stage.status === 'running' && stage.name !== 'write'}
-            <div
-              class="wl-bar"
-              role="progressbar"
-              aria-label={info.label}
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow={pct(stage.progress)}
-            >
-              <div class="wl-bar__fill" style:width="{pct(stage.progress)}%"></div>
-            </div>
+          {#if job.status !== 'done' && action === 'resume'}
+            <p class="stopped__note">Finished Stages are kept, so Resume doesn't repeat them.</p>
           {/if}
         </div>
-        <div class="wl-step__meta">
-          <span class="wl-step__status">{STATUS[stage.status]}</span>
-          <span class="wl-step__time wl-num">{stage.status === 'waiting' ? '--' : `${pct(stage.progress)}%`}</span>
-        </div>
-      </li>
-    {/each}
-  </ol>
-  {#if job.status === 'running' || job.status === 'cancelled' || (job.status === 'failed' && !job.article)}
-    <div class="wl-pipe__foot">
-      {#if failure && !dialog?.open}<p class="job__failure" role="alert">{failure}</p>{/if}
-      {#if job.status === 'running'}
-        <button class="wl-btn wl-btn--ghost wl-btn--sm" type="button" onclick={() => ((failure = ''), dialog?.showModal())}>
-          Cancel
-        </button>
-      {:else}
-        <button class="wl-btn wl-btn--secondary wl-btn--sm" type="button" onclick={again}>
-          <Icon name="rotate-ccw" class="wl-icon--sm" />
-          {action === 'regenerate' ? 'Regenerate' : 'Resume'}
-        </button>
+        {#if job.error?.code === 'missing_credentials' && !credentials}
+          <Setup {checking} {onCheck} compact />
+        {/if}
       {/if}
-    </div>
-  {/if}
-</section>
 
-<dialog class="wl-dialog" bind:this={dialog} aria-labelledby="cancel-title">
-  <div class="wl-dialog__icon"><Icon name="circle-alert" /></div>
-  <h2 class="wl-dialog__title" id="cancel-title">Cancel this job?</h2>
-  <p class="wl-dialog__body">
+      {#if job.article}
+        <div class="stream" class:is-stopped={!running}>
+          <Article videoId={job.videoId} markdown={job.article} frames={job.frames} writing={running} />
+          {#if job.status === 'failed'}
+            <p class="cutoff" role="note" aria-label="This Article is cut off">
+              <strong>The writing stopped here.</strong> What was written is kept as a Partial Article.
+            </p>
+          {/if}
+        </div>
+      {:else if running}
+        <p class="waiting">The Article streams in here once the Video is transcribed and its screens are read.</p>
+      {/if}
+    </section>
+  </main>
+</div>
+
+<dialog class="dialog" bind:this={dialog} aria-labelledby="cancel-title">
+  <h2 id="cancel-title">Cancel this Job?</h2>
+  <p>
     {#if job.kind === 'regenerate'}
       The new Article stops here. The old Article stays as it is.
     {:else}
       Processing stops here. The Stages that finished are kept, so Resume picks up where it stopped.
     {/if}
   </p>
-  {#if failure}<p class="wl-dialog__body" role="alert">{failure}</p>{/if}
-  <div class="wl-dialog__actions">
-    <button class="wl-btn wl-btn--secondary" type="button" onclick={() => dialog?.close()}>Keep going</button>
-    <button class="wl-btn wl-btn--destructive" type="button" disabled={stopping} aria-busy={stopping} onclick={cancel}>
-      Cancel job
-    </button>
+  {#if failure}<p role="alert">{failure}</p>{/if}
+  <div class="dialog__actions">
+    <button class="btn btn--quiet btn--sm" type="button" onclick={() => dialog?.close()}>Keep going</button>
+    <button class="btn btn--ink btn--sm" type="button" disabled={stopping} aria-busy={stopping} onclick={cancel}>Cancel Job</button>
   </div>
 </dialog>
 
-{#if regenerating}
-  {#if stored?.videoId === job.videoId && stored.article}
-    <Reading {...entryReading(stored)} />
-  {/if}
-{:else if job.article}
-  <Reading
-    videoId={job.videoId}
-    article={job.article}
-    frames={job.frames}
-    language={job.language}
-    writing={job.stages.find((s) => s.name === 'write')?.status === 'running'}
-    visualsOnly={job.noSpeech}
-    cutOff={job.status === 'failed' && job.error?.stage === 'write' ? job.error.message : null}
-  />
-{/if}
+<style>
+  .page {
+    min-height: 100vh;
+  }
+  .job {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 48px 96px;
+    padding: 40px 120px 96px;
+  }
+  .progress {
+    flex: 1 1 380px;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    position: sticky;
+    top: 24px;
+  }
+  .video {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .video__thumb {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+  }
+  .video__title {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .video__meta {
+    margin-top: 4px;
+    font-size: 14px;
+    color: var(--sec);
+  }
+  .video__meta:empty {
+    display: none;
+  }
+  .stages__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 14px;
+  }
+  .total {
+    font-size: 72px;
+    line-height: 64px;
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+  }
+  .total span {
+    font-size: 32px;
+    color: var(--mut);
+  }
+  .headline {
+    margin-bottom: 4px;
+    font-size: 14px;
+    color: var(--sec);
+  }
+  .bar {
+    height: 6px;
+    margin-bottom: 10px;
+    border-radius: 3px;
+    background: var(--line);
+  }
+  .bar div {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ink);
+    transition: width 300ms var(--ease);
+  }
+  .bar.is-failed div {
+    background: var(--err);
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stage {
+    display: flex;
+    align-items: center;
+    padding: 13px 12px;
+    border-radius: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .stage.is-running {
+    border-bottom-color: transparent;
+    background: var(--hl);
+    color: var(--on-hl);
+  }
+  .stage.is-waiting {
+    color: var(--mut);
+  }
+  .stage__num {
+    width: 36px;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--mut);
+  }
+  .stage__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .stage__name {
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .stage__detail {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--sec);
+  }
+  .stage__status {
+    width: 88px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--sec);
+  }
+  .stage.is-running .stage__num,
+  .stage.is-running .stage__status {
+    color: var(--on-hl);
+  }
+  .stage.is-running .stage__name {
+    font-weight: 600;
+  }
+  .stage.is-running .stage__detail {
+    color: #2c2c30;
+  }
+  .stage.is-failed .stage__detail,
+  .stage.is-failed .stage__status {
+    color: var(--err);
+  }
+
+  .work {
+    flex: 999 1 520px;
+    min-width: 0;
+    max-width: 680px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .work__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 36px;
+  }
+  .work__head .label {
+    font-size: 12px;
+    color: var(--sec);
+  }
+  .cancel-sm {
+    display: none;
+  }
+  .stopped {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-top: 8px;
+  }
+  h1 {
+    font-size: 40px;
+    line-height: 44px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .stopped__body {
+    max-width: 560px;
+    font-size: 17px;
+    line-height: 27px;
+    color: var(--sec);
+  }
+  .stopped__failure {
+    color: var(--err);
+  }
+  .stopped__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .stopped__actions .btn {
+    height: 44px;
+  }
+  .stopped__note {
+    font-size: 13px;
+    color: var(--mut);
+  }
+  .stream.is-stopped {
+    margin-top: 16px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+  }
+  .stream :global(.prose h1) {
+    font-size: 44px;
+    line-height: 48px;
+  }
+  .waiting {
+    font: 19px/31px var(--serif);
+    color: var(--mut);
+  }
+  .cutoff {
+    margin-top: 24px;
+    padding: 18px 20px;
+    border-radius: 12px;
+    border: 1px dashed var(--dash);
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--sec);
+  }
+  .cutoff strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  @media (max-width: 1100px) {
+    .job {
+      padding: 40px 40px 96px;
+      gap: 48px;
+    }
+    .progress {
+      position: static;
+    }
+  }
+  @media (max-width: 720px) {
+    .job {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 32px;
+      padding: 14px 20px 96px;
+    }
+    .progress {
+      flex: none;
+      max-width: none;
+      gap: 28px;
+    }
+    .video {
+      flex-direction: row;
+      align-items: center;
+    }
+    .video__thumb {
+      width: 96px;
+      border-radius: 8px;
+    }
+    .video__title {
+      font-size: 15px;
+      line-height: 20px;
+    }
+    .video__meta {
+      font-size: 13px;
+    }
+    .total {
+      font-size: 64px;
+      line-height: 56px;
+    }
+    .total span {
+      font-size: 28px;
+    }
+    .stage {
+      padding: 12px;
+    }
+    .stage__num {
+      width: 32px;
+    }
+    .stage__status {
+      width: 64px;
+    }
+    .work {
+      flex: none;
+      gap: 16px;
+    }
+    .cancel-lg {
+      display: none;
+    }
+    .cancel-sm {
+      display: inline-flex;
+    }
+    .work__head {
+      min-height: 0;
+    }
+    .work__head .label {
+      font-size: 11px;
+    }
+    h1 {
+      font-size: 32px;
+      line-height: 36px;
+    }
+    .stream :global(.prose h1) {
+      font-size: 32px;
+      line-height: 36px;
+    }
+  }
+</style>

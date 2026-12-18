@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from './fixtures';
+import { expect, readingView, test } from './fixtures';
 
 test('a finished Article reads comfortably: timestamps, contents, progress, header, Markdown', async ({
   page,
@@ -10,8 +10,8 @@ test('a finished Article reads comfortably: timestamps, contents, progress, head
   await page.goto('/');
   await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await page.getByRole('button', { name: 'Read it' }).click();
-  await expect(page.getByRole('heading', { name: 'Article ready' })).toBeVisible();
-  const article = page.locator('article.wl-prose');
+  await expect(readingView(page)).toBeVisible();
+  const article = page.locator('article.prose');
 
   // Timestamps link to the YouTube Video at that moment, in text and in headings.
   const stamp = article.getByRole('link', { name: '0:02' });
@@ -20,28 +20,30 @@ test('a finished Article reads comfortably: timestamps, contents, progress, head
   await expect(article.getByRole('link', { name: '0:04' }).first()).toHaveAttribute('href', /&t=4s$/);
   await expect(article.getByRole('heading', { level: 2 }).first().getByRole('link')).toHaveText('0:00');
 
-  // The header: Article language, word count, reading time.
-  const facts = page.getByRole('list', { name: 'Article details' });
-  await expect(facts).toContainText('English');
-  await expect(facts).toContainText(/\d+ words/);
-  await expect(facts).toContainText('1 min read');
+  // The facts under the title, and the breadcrumb.
+  await expect(page.locator('.facts')).toHaveText(/English · 1 min read/);
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('How scene changes become Frames');
+  await expect(page.getByRole('link', { name: 'Open video ↗' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 
-  // The table of contents highlights the current section as the page scrolls.
-  const toc = page.getByRole('navigation', { name: 'Table of contents' });
+  // The contents sit left of the Article and the facts right of it, clear of both; narrower windows
+  // drop the facts, then the contents, which move to the floating tools.
+  const toc = page.getByRole('navigation', { name: 'Contents' });
+  const about = page.getByRole('complementary', { name: 'About this video' });
   await expect(toc.getByRole('link')).toHaveText(['The ember slide', 'The cut to ink', 'Ending on paper']);
-  // Beside the open sidebar on laptop widths the contents stay, clear of the Article and the
-  // window edge, and the Article keeps a comfortable measure. Narrower windows hide them.
-  await expect(page.locator('.wl-app')).toHaveAttribute('data-sidebar', 'open');
-  for (const width of [1280, 1440, 1512, 1600]) {
+  for (const width of [1280, 1440, 1600]) {
     await page.setViewportSize({ width, height: 400 });
-    await expect(toc).toBeVisible();
-    const [text, contents] = await Promise.all([article.boundingBox(), toc.boundingBox()]);
-    expect(contents!.x).toBeGreaterThanOrEqual(text!.x + text!.width + 24);
-    expect(contents!.x + contents!.width).toBeLessThanOrEqual(width - 24);
-    expect(text!.width).toBeGreaterThanOrEqual(700);
+    const [text, contents, facts] = await Promise.all([article.boundingBox(), toc.boundingBox(), about.boundingBox()]);
+    expect(contents!.x + contents!.width).toBeLessThanOrEqual(text!.x - 48);
+    expect(facts!.x).toBeGreaterThanOrEqual(text!.x + text!.width + 48);
+    expect(text!.width).toBeGreaterThanOrEqual(560);
   }
-  await page.setViewportSize({ width: 1200, height: 400 });
+  await page.setViewportSize({ width: 1100, height: 400 });
+  await expect(about).toBeHidden();
+  await expect(toc).toBeVisible();
+  await page.setViewportSize({ width: 900, height: 400 });
   await expect(toc).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Reading tools' })).toBeVisible();
+
   await page.setViewportSize({ width: 1600, height: 400 });
   const bar = page.getByRole('progressbar', { name: 'Reading progress' });
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -61,13 +63,13 @@ test('a finished Article reads comfortably: timestamps, contents, progress, head
 
   // Copy as Markdown by shortcut and by button, and download as .md.
   await page.keyboard.press('Meta+Shift+C');
-  await expect(page.getByRole('button', { name: /Copied/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied the Article as Markdown' })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(/^# How scene changes become Frames\n/);
   expect(copied).toContain('## The ember slide [0:00]');
 
   await page.evaluate(() => navigator.clipboard.writeText(''));
-  await page.getByRole('button', { name: /Cop(y Markdown|ied)/ }).click();
+  await page.getByRole('button', { name: 'Copy Markdown' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(copied);
 
   const download = page.waitForEvent('download');

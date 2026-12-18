@@ -2,20 +2,14 @@
   import { getHealth } from './lib/api';
   import { job } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
-  import { prefs, type FontSize, type Theme } from './lib/prefs.svelte';
   import { ui } from './lib/ui.svelte';
-  import Icon from './Icon.svelte';
-  import Home from './Home.svelte';
-  import Segmented, { type Option } from './Segmented.svelte';
-  import Shortcuts from './Shortcuts.svelte';
   import EntryView from './EntryView.svelte';
+  import Home from './Home.svelte';
   import JobView from './JobView.svelte';
-  import Sidebar from './Sidebar.svelte';
-  import SetupCredentials from './SetupCredentials.svelte';
-  import SubmitPanel from './SubmitPanel.svelte';
+  import Palette from './Palette.svelte';
+  import Rail from './Rail.svelte';
+  import Shortcuts from './Shortcuts.svelte';
 
-  // Nothing open and nothing running: the start page, where the link field is the hero.
-  let home = $derived(!job.current && !library.opened);
   let credentials = $state(true);
   let checking = $state(false);
 
@@ -28,15 +22,42 @@
     }
   }
 
-  job.load();
+  // A Job that hasn't finished well is shown on arrival; a finished one is in the Library.
+  job.load().then(() => {
+    if (job.current && job.current.status !== 'done') ui.view = 'job';
+  });
   checkHealth();
+
+  // The list refreshes when a Job starts or ends: its entry appears, or completes.
+  $effect(() => {
+    void [job.current?.videoId, job.current?.status];
+    library.load();
+  });
+
+  // When a Job finishes, its Article opens in the reading view: from the Job's progress, or, for a
+  // Regenerate, in place of the old Article being read.
+  let last: string | undefined;
+  $effect(() => {
+    const cur = job.current;
+    const was = last;
+    last = cur?.status;
+    if (!cur || was !== 'running' || cur.status !== 'done') return;
+    const reading = ui.view === 'entry' && library.opened?.videoId === cur.videoId;
+    if (ui.view === 'job' || reading) library.open(cur.videoId).then(() => (ui.view = 'entry'));
+  });
+
+  // Every page opens at its top; the reading view then goes back to where the Article was left.
+  $effect(() => {
+    void [ui.view, library.opened?.videoId];
+    window.scrollTo(0, 0);
+  });
 
   // The tab title shows progress, so it can be followed from another tab.
   $effect(() => {
     document.title = job.status ? `${job.status.text} · Watchless` : 'Watchless';
   });
 
-  // Screen readers hear the stage and every 10%, not every tick.
+  // Screen readers hear the Stage and every 10%, not every tick.
   let announcement = $state('');
   $effect(() => {
     const cur = job.current;
@@ -52,91 +73,37 @@
     if (job.current?.error?.code === 'missing_credentials') checkHealth();
   });
 
-  const THEMES: Option<Theme>[] = [
-    { value: 'system', label: 'System theme', icon: 'monitor' },
-    { value: 'light', label: 'Light theme', icon: 'sun' },
-    { value: 'dark', label: 'Dark theme', icon: 'moon' },
-  ];
-  const SIZES: Option<FontSize>[] = [
-    { value: '18', label: 'Smaller text', text: 'A' },
-    { value: '19', label: 'Default text', text: 'A' },
-    { value: '20', label: 'Larger text', text: 'A' },
-  ];
-
   const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]');
 
   function onkeydown(e: KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      const url = document.getElementById('url-input');
-      if (document.activeElement !== url) return url?.focus();
-      ui.sidebar = true;
-      document.getElementById('library-search')?.focus();
+      ui.palette = !ui.palette;
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
-    if (e.key === '[') ui.sidebar = false;
-    else if (e.key === ']') ui.sidebar = true;
+    if (e.key === '[' || e.key === ']') {
+      e.preventDefault(); // the rail focuses its search, which must not receive the bracket
+      ui.rail = !ui.rail;
+    }
     else if (e.key === '?') ui.shortcuts = true;
-    else if (e.key === 'Escape' && !matchMedia('(min-width: 769px)').matches) ui.sidebar = false;
+    else if (e.key === 'Escape') ui.rail = false;
   }
 </script>
 
 <svelte:window {onkeydown} />
 
 <a class="skip" href="#main">Skip to content</a>
-<div class="wl-app app" data-sidebar={ui.sidebar ? 'open' : 'closed'} data-view={home ? 'home' : 'work'}>
-  <Sidebar />
-  <button class="app__scrim" type="button" tabindex="-1" aria-hidden="true" onclick={() => (ui.sidebar = false)}></button>
-  <div class="app__body">
-    <header class="wl-app__header app__bar">
-      <button
-        class="wl-btn wl-btn--ghost wl-btn--icon wl-btn--sm"
-        type="button"
-        aria-label="Library sidebar"
-        aria-expanded={ui.sidebar}
-        aria-controls="library"
-        onclick={() => (ui.sidebar = !ui.sidebar)}
-      >
-        <Icon name="panel-left" />
-      </button>
-      <a class="wl-wordmark app__mark" href="/"><span class="wl-wordmark__dot" aria-hidden="true"></span>Watchless</a>
-      {#if !home}<div class="app__find"><SubmitPanel compact /></div>{/if}
-      <div class="app__prefs">
-        {#if !home}
-          <Segmented label="Reading text size" options={SIZES} value={prefs.size} onchange={(v) => prefs.setSize(v)} />
-        {/if}
-        <Segmented label="Theme" options={THEMES} value={prefs.theme} onchange={(v) => prefs.setTheme(v)} />
-        <button
-          class="wl-btn wl-btn--ghost wl-btn--icon wl-btn--sm app__keys"
-          type="button"
-          aria-label="Keyboard shortcuts"
-          onclick={() => (ui.shortcuts = true)}
-        >
-          <Icon name="keyboard" />
-        </button>
-      </div>
-    </header>
-    <div class="wl-vh-sr" role="status" aria-live="polite">{announcement}</div>
-    <main class="app__main" id="main" tabindex="-1">
-      {#if home}
-        <Home>
-          {#if !credentials}<SetupCredentials {checking} onCheck={checkHealth} />{/if}
-        </Home>
-      {:else}
-        <div class="app__column">
-          {#if !credentials}
-            <SetupCredentials {checking} onCheck={checkHealth} />
-          {/if}
-          {#if library.opened}
-            <EntryView entry={library.opened} />
-          {:else if job.current}
-            <JobView job={job.current} />
-          {/if}
-        </div>
-      {/if}
-    </main>
-  </div>
-</div>
+<div class="vh" role="status" aria-live="polite">{announcement}</div>
 
+{#if ui.view === 'entry' && library.opened}
+  {#key library.opened.videoId}<EntryView entry={library.opened} />{/key}
+{:else if ui.view === 'job' && job.current}
+  <JobView job={job.current} {credentials} {checking} onCheck={checkHealth} />
+{:else}
+  <Home {credentials} {checking} onCheck={checkHealth} />
+{/if}
+
+<Rail />
+<Palette />
 <Shortcuts />
