@@ -232,3 +232,22 @@ test('going back from an Article on a phone leaves the link field alone', async 
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await expect(page.getByLabel('YouTube link')).not.toBeFocused();
 });
+
+test('a long channel name never pushes the Continue card footer out of the card', async ({ page }) => {
+  await page.route('**/api/library**', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll('Watchless Fixtures', 'The International Conference on Software Engineering and Design');
+    await route.fulfill({ response, body });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await readArticle(page);
+  await page.evaluate(() => document.getElementById('section-2')!.scrollIntoView());
+  await page.mouse.wheel(0, 40);
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  const label = page.locator('.is-front .card__foot > span').first();
+  await expect(label).toHaveText('Resume at section 2 →');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await label.evaluate((l) => l.clientHeight)).toBe(20); // one line
+  }
+});

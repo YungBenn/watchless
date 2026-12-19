@@ -173,6 +173,9 @@
     font-size: 14px;
     font-weight: 500;
   }
+  .card__foot > :first-child {
+    flex-shrink: 0; /* a long channel name is cut short instead */
+  }
   .card__channel {
     min-width: 0;
     overflow: hidden;
