@@ -11,6 +11,10 @@
   let error = $state<{ code: string; message: string } | null>(null);
   let checking = $state(false);
   let busy = $state(false);
+  // A link typed by hand is only called wrong once it is entered: pasted, submitted or left.
+  let entered = $state(false);
+  let unfinished = $derived(error?.code === 'invalid_url' && !entered);
+  let shown = $derived(unfinished ? null : error);
   // A Video already in the Library is opened, Resumed or Regenerated instead of processed again.
   let stored = $derived(preview?.library?.state);
 
@@ -48,11 +52,13 @@
     const text = event.clipboardData?.getData('text/plain').trim();
     if (!text) return;
     event.preventDefault();
+    entered = true;
     url = text;
   }
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
+    entered = true;
     if (!preview) return;
     if (stored === 'complete' || stored === 'partial') return ui.open(preview.videoId).then(() => (url = ''));
     return run(stored === 'incomplete' ? { videoId: preview.videoId, action: 'resume' } : { url });
@@ -77,7 +83,7 @@
 
 <svelte:window onpaste={paste} />
 
-<form class="submit" class:is-error={!!error && error.code !== 'busy'} onsubmit={submit}>
+<form class="submit" class:is-error={!!shown && shown.code !== 'busy'} onsubmit={submit}>
   <div class="field">
     <label class="field__box">
       <Icon name="link" size={20} />
@@ -88,10 +94,12 @@
         autocomplete="off"
         spellcheck="false"
         aria-label="YouTube link"
-        aria-invalid={error ? 'true' : undefined}
+        aria-invalid={shown ? 'true' : undefined}
         aria-describedby="url-help"
         placeholder="Paste a YouTube link"
         bind:value={url}
+        oninput={(e) => (entered = (e as unknown as InputEvent).inputType === 'insertFromPaste')}
+        onchange={() => (entered = true)}
       />
     </label>
     <div class="field__actions">
@@ -104,18 +112,22 @@
       {:else if stored === 'incomplete'}
         <button class="btn" type="submit" disabled={busy} aria-busy={busy}>Resume</button>
       {:else}
-        <button class="btn" type="submit" disabled={busy || !preview} aria-busy={busy || checking}>
-          Read it <span class="mono enter" aria-hidden="true">↵</span>
+        <button class="btn read" type="submit" disabled={busy || checking || !(preview || unfinished)} aria-busy={busy || checking}>
+          {#if checking}
+            <span class="dot" aria-hidden="true"></span>Checking…
+          {:else}
+            Read it <span class="mono enter" aria-hidden="true">↵</span>
+          {/if}
         </button>
       {/if}
     </div>
   </div>
 
-  {#if error}
+  {#if shown}
     <div class="error" id="url-help" role="alert">
       <Icon name="circle-alert" size={18} />
-      <span>{error.message}</span>
-      {#if error.code === 'busy'}
+      <span>{shown.message}</span>
+      {#if shown.code === 'busy'}
         <button class="error__go" type="button" onclick={() => (ui.view = 'job')}>Go to the running Job →</button>
       {/if}
     </div>
@@ -207,9 +219,9 @@
     display: flex;
     gap: 8px;
   }
-  /* Read it stays bright while the link is checked: it is the one thing to do on the page. */
-  .field__actions .btn:disabled {
-    opacity: 1;
+  /* As wide for "Checking…" as for "Read it", so the field doesn't move. */
+  .read {
+    min-width: 136px;
   }
   .enter {
     font-size: 12px;
