@@ -119,6 +119,10 @@
     background: var(--surf);
     box-shadow: var(--shadow-card);
   }
+  /* The cards behind are only paper: their text would stick out at the edges. */
+  .card:not(.is-front) > * {
+    visibility: hidden;
+  }
   .card__top {
     display: flex;
     justify-content: space-between;
@@ -147,8 +151,7 @@
     flex-shrink: 0;
   }
   .card__text {
-    flex: 1;
-    min-height: 0;
+    flex-shrink: 0; /* stretched or squeezed, the clamp would show part of another line */
     font: 15px/24px var(--serif);
     color: var(--body);
     display: -webkit-box;
@@ -162,12 +165,16 @@
     font-weight: 500;
   }
   .card__foot {
+    margin-top: auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
     font-size: 14px;
     font-weight: 500;
+  }
+  .card__foot > :first-child {
+    flex-shrink: 0; /* a long channel name is cut short instead */
   }
   .card__channel {
     min-width: 0;

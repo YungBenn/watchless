@@ -37,6 +37,7 @@ test('paste a URL, watch the Stages, read the Article', async ({ page }) => {
 test('an invalid link shows an inline error', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('YouTube link').fill('https://example.com/video');
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toHaveText("That isn't a YouTube link");
 });
 

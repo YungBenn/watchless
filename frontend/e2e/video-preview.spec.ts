@@ -22,6 +22,7 @@ test('every URL form shows the same preview card', async ({ page }) => {
 test('a bad link shows an inline error and cannot be submitted', async ({ page }) => {
   await page.goto('/');
   await input(page).fill('https://example.com/video');
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toHaveText("That isn't a YouTube link");
   await expect(page.locator('.preview')).toHaveCount(0);
   await expect(readIt(page)).toBeDisabled();

@@ -79,10 +79,10 @@
 </script>
 
 <div class="page">
-  <TopBar title={video?.title ?? 'Processing'}>
+  <TopBar title={video?.title ?? 'Processing'} sticky>
     {#snippet actions()}
       {#if running}
-        <button class="pill cancel-sm" type="button" onclick={() => ((failure = ''), dialog?.showModal())}>Cancel</button>
+        <button class="pill" type="button" onclick={() => ((failure = ''), dialog?.showModal())}>Cancel</button>
       {/if}
     {/snippet}
   </TopBar>
@@ -133,12 +133,7 @@
     </section>
 
     <section class="work" aria-label="Article">
-      <div class="work__head">
-        <p class="label">{running ? (job.article ? 'Article · writing' : 'Article') : 'Job'}</p>
-        {#if running}
-          <button class="pill cancel-lg" type="button" onclick={() => ((failure = ''), dialog?.showModal())}>Cancel</button>
-        {/if}
-      </div>
+      <p class="label work__label">{running ? (job.article ? 'Article · writing' : 'Article') : 'Job'}</p>
 
       {#if !running}
         <div class="stopped">
@@ -221,7 +216,7 @@
     flex-direction: column;
     gap: 32px;
     position: sticky;
-    top: 24px;
+    top: 96px; /* clear of the sticky top bar */
   }
   .video {
     display: flex;
@@ -364,19 +359,9 @@
     flex-direction: column;
     gap: 22px;
   }
-  .work__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 36px;
-  }
-  .work__head .label {
+  .work__label {
     font-size: 12px;
     color: var(--sec);
-  }
-  .cancel-sm {
-    display: none;
   }
   .stopped {
     display: flex;
@@ -438,6 +423,16 @@
     font-weight: 600;
   }
 
+  /* On a short window a small thumbnail keeps every Stage in view beside the text. */
+  @media (max-height: 840px) and (min-width: 721px) {
+    .video {
+      flex-direction: row;
+      align-items: center;
+    }
+    .video__thumb {
+      width: 128px;
+    }
+  }
   @media (max-width: 1100px) {
     .job {
       padding: 40px 40px 96px;
@@ -494,16 +489,7 @@
       flex: none;
       gap: 16px;
     }
-    .cancel-lg {
-      display: none;
-    }
-    .cancel-sm {
-      display: inline-flex;
-    }
-    .work__head {
-      min-height: 0;
-    }
-    .work__head .label {
+    .work__label {
       font-size: 11px;
     }
     h1 {

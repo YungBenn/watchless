@@ -1,11 +1,14 @@
-import { expect, openRail, readingView, test, type Page } from './fixtures';
+import { expect, openMore, openRail, readingView, test, type Page } from './fixtures';
 
 /** The reading view: its facts and actions, contents, progress bar and the reading font size. */
 async function expectReadingView(page: Page) {
   await expect(page.locator('.facts')).toHaveText(/Watchless Fixtures · 0:06 · English · 1 min read/);
   await expect(page.getByRole('complementary', { name: 'About this video' })).toContainText(/Words\s*\d+/);
-  await expect(page.getByRole('button', { name: 'Copy Markdown' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Download .md' })).toBeVisible();
+  const more = await openMore(page);
+  for (const name of ['Copy Markdown', 'Download .md', 'Regenerate'])
+    await expect(more.getByRole('button', { name })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeHidden();
   await expect(readingView(page)).toBeAttached();
   await expect(page.getByRole('navigation', { name: 'Contents' }).getByRole('link')).toHaveText([
     'The ember slide',
