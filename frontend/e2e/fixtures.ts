@@ -25,6 +25,12 @@ export const test = base.extend<{ cleanServers: void }>({
 /** The reading view of a Library entry, which a finished Job opens by itself. */
 export const readingView = (page: import('@playwright/test').Page) => page.getByRole('progressbar', { name: 'Reading progress' });
 
+/** Opens the reading view's ⋯ menu and returns it. */
+export async function openMore(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'More actions' }).click();
+  return page.getByRole('group', { name: 'Article actions' });
+}
+
 /** Opens the Library rail from the keyboard: it starts closed on every page. */
 export async function openRail(page: import('@playwright/test').Page) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

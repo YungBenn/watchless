@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, readingView, test } from './fixtures';
+import { expect, openMore, readingView, test } from './fixtures';
 
 test('a finished Article reads comfortably: timestamps, contents, progress, header, Markdown', async ({
   page,
@@ -69,11 +69,11 @@ test('a finished Article reads comfortably: timestamps, contents, progress, head
   expect(copied).toContain('## The ember slide [0:00]');
 
   await page.evaluate(() => navigator.clipboard.writeText(''));
-  await page.getByRole('button', { name: 'Copy Markdown' }).click();
+  await (await openMore(page)).getByRole('button', { name: 'Copy Markdown' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(copied);
 
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download .md' }).click();
+  await (await openMore(page)).getByRole('button', { name: 'Download .md' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('How scene changes become Frames.md');
   expect(await readFile((await file.path())!, 'utf8')).toBe(copied);

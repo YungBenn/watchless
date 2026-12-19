@@ -1,4 +1,4 @@
-import { expect, openRail, readingView, test, type Page } from './fixtures';
+import { expect, openMore, openRail, readingView, test, type Page } from './fixtures';
 
 async function readArticle(page: Page) {
   await page.getByLabel('YouTube link').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
@@ -75,9 +75,9 @@ test('keyboard shortcuts: Cmd+K, brackets, question mark and Esc', async ({ page
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 
-  // Esc closes the lightbox too; the reading view has a button for the shortcut list.
+  // Esc closes the lightbox too; the reading view's menu has the shortcut list.
   await readArticle(page);
-  await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await (await openMore(page)).getByRole('button', { name: 'Keyboard shortcuts' }).click();
   await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('article.prose figure img').first().click();
@@ -107,7 +107,7 @@ test('the whole app is reachable by keyboard, with focus rings and labels', asyn
     expect(info.ring, `${info.name} shows a focus ring`).toBe(true);
     seen.add(info.name);
   }
-  for (const name of ['Watchless home', 'Library', 'Medium text', 'Copy Markdown', 'Keyboard shortcuts', 'The ember slide'])
+  for (const name of ['Watchless home', 'Library', 'Medium text', 'More actions', 'The ember slide'])
     expect([...seen].some((n) => n.startsWith(name)), `${name} in ${[...seen].join(' | ')}`).toBe(true);
 
   // Frames open from the keyboard.

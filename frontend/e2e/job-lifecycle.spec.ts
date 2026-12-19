@@ -32,15 +32,15 @@ test('one Job at a time, cancel keeps finished Stages, then Resume and Regenerat
   await page.keyboard.press('Escape');
 
   // Cancel asks first: keeping going leaves the Job running.
-  const progress = page.getByRole('region', { name: 'Article' });
-  await progress.getByRole('button', { name: 'Cancel' }).click();
+  const bar = page.getByRole('banner');
+  await bar.getByRole('button', { name: 'Cancel' }).click();
   const dialog = page.getByRole('dialog', { name: 'Cancel this Job?' });
   await expect(dialog).toContainText('The Stages that finished are kept');
   await dialog.getByRole('button', { name: 'Keep going' }).click();
   await expect(dialog).toBeHidden();
   await expect(step(page, 'write')).toHaveClass(/is-running/);
 
-  await progress.getByRole('button', { name: 'Cancel' }).click();
+  await bar.getByRole('button', { name: 'Cancel' }).click();
   await dialog.getByRole('button', { name: 'Cancel Job' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Job cancelled' })).toBeVisible();
@@ -80,7 +80,7 @@ test('one Job at a time, cancel keeps finished Stages, then Resume and Regenerat
   await rewriting.getByRole('button', { name: 'See progress →' }).click();
   await expect(step(page, 'write')).toHaveClass(/is-running/);
   for (const done of ['download', 'transcribe', 'frames']) await expect(step(page, done)).toHaveClass(/is-done/);
-  await progress.getByRole('button', { name: 'Cancel' }).click();
+  await bar.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toContainText('The old Article stays as it is.');
   await dialog.getByRole('button', { name: 'Cancel Job' }).click();
   await expect(page.getByRole('heading', { name: 'Job cancelled' })).toBeVisible();
@@ -106,7 +106,7 @@ test('a cancel that comes too late still ends on the finished Article', async ({
     await expect.poll(status, LONG).toBe('done');
     await route.continue();
   });
-  await page.getByRole('region', { name: 'Article' }).getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('dialog', { name: 'Cancel this Job?' }).getByRole('button', { name: 'Cancel Job' }).click();
   await expect(readingView(page)).toBeVisible(LONG);
   await expect(page.locator('article.prose')).toContainText("Don't watch it. Read it.");
