@@ -21,7 +21,7 @@ _Avoid_: Screenshot, screen capture, snapshot
 ### Output
 
 **Article**:
-The detailed written account of one Video, built from its Transcript and Frames. A Video has at most one Article; regenerating replaces it.
+he detailed written account of one Video, built from its Transcript and Frames. A Video has at most one Article; regenerating replaces it.
 _Avoid_: Summary, report, notes
 
 **Partial Article**:
