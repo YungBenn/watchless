@@ -5,6 +5,7 @@
   import { prefs, type FontSize } from './lib/prefs.svelte';
   import { readPosition, saveReadPosition } from './lib/progress';
   import { ui } from './lib/ui.svelte';
+  import Icon from './Icon.svelte';
   import Article from './Article.svelte';
   import RegenerateDialog from './RegenerateDialog.svelte';
   import TopBar from './TopBar.svelte';
@@ -61,6 +62,14 @@
   let dialog = $state<RegenerateDialog>();
   const regenerate = () => dialog?.ask(videoId);
 
+  // The less used actions: a menu under the top bar, a bottom sheet on phones. It closes first, so
+  // focus goes back to the button that opened it.
+  let more = $state<HTMLElement>();
+  const pick = (action: () => void) => () => {
+    more?.hidePopover();
+    action();
+  };
+
   let copied = $state(false);
   let timer: ReturnType<typeof setTimeout>;
   async function copy() {
@@ -101,11 +110,8 @@
           <button type="button" aria-label={s.label} aria-pressed={prefs.size === s.value} style:font-size="{s.px}px" onclick={() => prefs.setSize(s.value)}>Aa</button>
         {/each}
       </div>
-      <button class="pill wide" type="button" onclick={copy}>Copy Markdown</button>
-      <button class="pill mid" type="button" onclick={download}>Download .md</button>
-      <button class="pill mid" type="button" disabled={jobs.current?.status === 'running'} onclick={regenerate}>Regenerate</button>
       <a class="pill pill--solid" href={watch} target="_blank" rel="noopener">Open video ↗</a>
-      <button class="pill pill--icon mono mid" type="button" aria-label="Keyboard shortcuts" onclick={() => (ui.shortcuts = true)}>?</button>
+      <button class="pill pill--icon mid" type="button" aria-label="More actions" popovertarget="more"><Icon name="more" /></button>
     {/snippet}
     {#snippet below()}
       <div class="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}>
@@ -181,7 +187,15 @@
     {#if toc.length}<button type="button" onclick={() => sheet?.showModal()}>Contents</button>{/if}
     <button type="button" aria-label="Text size, now {size.label.replace(' text', '')}" onclick={cycleSize}>Aa <span class="mono tools__size">{size.short}</span></button>
     <button type="button" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+    <button class="tools__more" type="button" aria-label="More actions" popovertarget="more"><Icon name="more" size={18} /></button>
   </nav>
+
+  <div class="dialog more" id="more" popover role="group" aria-label="Article actions" bind:this={more}>
+    <button class="mid" type="button" onclick={pick(copy)}>Copy Markdown <span class="kbd" aria-hidden="true">⌘⇧C</span></button>
+    <button type="button" onclick={pick(download)}>Download .md</button>
+    <button type="button" disabled={jobs.current?.status === 'running'} onclick={pick(regenerate)}>Regenerate</button>
+    <button class="mid" type="button" onclick={pick(() => (ui.shortcuts = true))}>Keyboard shortcuts <span class="kbd" aria-hidden="true">?</span></button>
+  </div>
 
   <RegenerateDialog bind:this={dialog} />
 
@@ -225,12 +239,43 @@
     font-weight: 500;
   }
   .sizes button[aria-pressed='true'] {
-    background: var(--raise);
+    background: light-dark(var(--raise), var(--dash)); /* dark --raise is the track's own colour */
     color: var(--ink);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   }
-  .pill:disabled {
+  .more button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+    text-align: left;
+  }
+  .more button:hover:not(:disabled) {
+    background: var(--sel);
+  }
+  .more button:disabled {
     opacity: 0.45;
+  }
+  @media (min-width: 721px) {
+    /* Right-aligned with its button, which sits left of the theme switch in the sticky bar. */
+    .more {
+      inset: 58px 84px auto auto;
+      width: 240px;
+      margin: 0;
+      padding: 6px;
+      border-radius: 14px;
+    }
+    .more::backdrop {
+      background: none;
+      backdrop-filter: none;
+    }
   }
   .progress {
     height: 3px;
@@ -542,9 +587,23 @@
       bottom: 96px;
     }
   }
-  @media (max-width: 720px) {
-    .mid {
+  @media (min-width: 721px) {
+    .tools .tools__more {
       display: none;
+    }
+  }
+  @media (max-width: 720px) {
+    .mid,
+    .more .mid {
+      display: none;
+    }
+    .more button {
+      min-height: 48px;
+      font-size: 16px;
+    }
+    .tools .tools__more {
+      display: inline-flex;
+      align-items: center;
     }
     .reading__main {
       padding: 28px 20px 120px;
