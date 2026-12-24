@@ -1,33 +1,113 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { Frame } from './lib/api';
   import { clock } from './lib/article';
+  import { swipeDown } from './lib/swipe';
 
-  // `shown` is the index into `frames` being viewed, or null when closed. A native <dialog> gives Esc, focus trap and backdrop.
-  let { videoId, frames, shown = $bindable() }: { videoId: string; frames: Frame[]; shown: number | null } = $props();
+  /**
+   * The Frames full size, in a strip that scrolls from one to the next. A Frame grows out of its place in
+   * the Article and goes back there. A native <dialog> gives the focus trap and Esc.
+   */
+  let { videoId, frames }: { videoId: string; frames: Frame[] } = $props();
 
   let dialog: HTMLDialogElement;
+  let strip = $state<HTMLElement>();
+  /** The index into `frames` being viewed, or null when closed. */
+  let shown = $state<number | null>(null);
   let frame = $derived(shown === null ? null : frames[shown]);
+  /** Where the arrows are scrolling to, so fast presses add up. */
+  let aim: number | null = null;
 
-  $effect(() => {
-    if (frame && !dialog.open) dialog.showModal();
-    if (!frame && dialog.open) dialog.close();
-  });
+  const inArticle = (f: Frame | null) => document.querySelector<HTMLElement>(`[data-frame="${f?.index}"]`);
 
-  const step = (by: number) => {
-    if (shown !== null) shown = Math.min(frames.length - 1, Math.max(0, shown + by));
-  };
+  /** Runs `change` as a view transition: the element named "frame" before turns into the one named so after. */
+  function morph(change: () => Promise<void>) {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+    const transition = document.startViewTransition(change);
+    transition.ready.catch(() => {}); // skipped: the change itself still happens
+    return transition.finished;
+  }
+
+  export function open(index: number) {
+    const from = inArticle(frames[index]);
+    if (from) from.style.viewTransitionName = 'frame';
+    return morph(async () => {
+      if (from) from.style.viewTransitionName = '';
+      shown = index;
+      aim = null;
+      if (!dialog.open) dialog.showModal();
+      await tick();
+      strip?.scrollTo({ left: index * strip.clientWidth, behavior: 'instant' });
+    });
+  }
+
+  async function close() {
+    const last = frame;
+    let to: HTMLElement | null = null;
+    await morph(async () => {
+      dialog.close();
+      shown = null;
+      await tick();
+      to = inArticle(last);
+      if (!to) return;
+      const { top, bottom } = to.getBoundingClientRect();
+      if (bottom < 80 || top > window.innerHeight - 80) to.scrollIntoView({ block: 'center' });
+      to.focus({ preventScroll: true });
+      to.style.viewTransitionName = 'frame';
+    });
+    (to as HTMLElement | null)?.style.removeProperty('view-transition-name');
+  }
+
+  function step(by: number) {
+    if (shown === null || !strip) return;
+    aim = Math.min(frames.length - 1, Math.max(0, (aim ?? shown) + by));
+    strip.scrollTo({ left: aim * strip.clientWidth });
+  }
+  function onscroll() {
+    if (shown !== null && strip?.clientWidth) shown = Math.round(strip.scrollLeft / strip.clientWidth);
+  }
+  const byHand = () => (aim = null);
+
   const onkeydown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft') step(-1);
-    else if (e.key === 'ArrowRight') step(1);
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    step(by);
+  };
+  const onclick = (e: MouseEvent) => {
+    if (!(e.target as Element).closest('button, img, p')) close();
   };
 </script>
 
-<dialog bind:this={dialog} class="lightbox" aria-label="Frame viewer" {onkeydown} onclose={() => (shown = null)}>
+<dialog
+  bind:this={dialog}
+  class="lightbox"
+  aria-label="Frame viewer"
+  {onkeydown}
+  {onclick}
+  oncancel={(e) => {
+    e.preventDefault();
+    close();
+  }}
+  onclose={() => (shown = null)}
+  {@attach swipeDown(close)}
+>
   {#if frame}
-    <button class="lightbox__close mono" type="button" aria-label="Close" onclick={() => dialog.close()}>esc ✕</button>
+    <button class="lightbox__close mono" type="button" aria-label="Close" onclick={close}><span class="lightbox__esc">esc&nbsp;</span>✕</button>
     <div class="lightbox__row">
       <button class="lightbox__step" type="button" aria-label="Previous Frame" disabled={shown === 0} onclick={() => step(-1)}>←</button>
-      <img src="/api/library/{videoId}/frames/{frame.file}" alt="Frame {frame.index} at {clock(frame.time)}" />
+      <div class="lightbox__strip" bind:this={strip} role="presentation" tabindex="-1" {onscroll} onscrollend={byHand} ontouchstart={byHand} onwheel={byHand}>
+        {#each frames as f, i (i)}
+          <div class="lightbox__slide" aria-hidden={i !== shown}>
+            <img
+              src="/api/library/{videoId}/frames/{f.file}"
+              alt="Frame {f.index} at {clock(f.time)}"
+              loading={Math.abs(i - (shown ?? 0)) < 2 ? 'eager' : 'lazy'}
+              style:view-transition-name={i === shown ? 'frame' : null}
+            />
+          </div>
+        {/each}
+      </div>
       <button class="lightbox__step" type="button" aria-label="Next Frame" disabled={shown === frames.length - 1} onclick={() => step(1)}>→</button>
     </div>
     <p class="lightbox__caption">
@@ -39,13 +119,13 @@
 <style>
   .lightbox {
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     max-width: 100vw;
-    max-height: 100vh;
+    max-height: 100dvh;
     margin: 0;
     padding: 48px;
     border: 0;
-    background: rgba(11, 11, 12, 0.94);
+    background: #0b0b0c;
     color: #ededef;
   }
   .lightbox[open] {
@@ -81,10 +161,29 @@
     width: 100%;
     min-height: 0;
   }
+  .lightbox__strip {
+    flex: 0 1 1100px;
+    min-width: 0;
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    outline: none;
+  }
+  .lightbox__slide {
+    flex: 0 0 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
   img {
     min-width: 0;
     max-width: min(100%, 1100px);
-    max-height: calc(100vh - 160px);
+    max-height: calc(100dvh - 160px);
     border-radius: 12px;
     background: #17171a;
   }
@@ -116,17 +215,28 @@
     .lightbox {
       padding: 72px 12px 24px;
     }
+    /* The Frame gets the whole width; the arrows go under it. */
     .lightbox__row {
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 20px 12px;
+    }
+    .lightbox__strip {
+      order: -1;
+      flex-basis: 100%;
     }
     .lightbox__step {
       width: 44px;
       height: 44px;
     }
+    .lightbox__esc {
+      display: none;
+    }
     .lightbox__close {
       top: 12px;
       right: 12px;
+      width: 44px;
       height: 44px;
+      padding: 0;
     }
   }
 </style>

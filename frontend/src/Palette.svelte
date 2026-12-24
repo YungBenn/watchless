@@ -48,7 +48,7 @@
   }
 </script>
 
-<dialog class="palette" bind:this={dialog} aria-label="Search the Library" onclose={() => (ui.palette = false)} {onkeydown}>
+<dialog class="palette" bind:this={dialog} aria-label="Search the Library" closedby="any" onclose={() => (ui.palette = false)} {onkeydown}>
   <label class="palette__search">
     <Icon name="search" size={18} />
     <!-- svelte-ignore a11y_autofocus -->
@@ -125,11 +125,7 @@
   .palette[open] {
     display: flex;
     flex-direction: column;
-    max-height: calc(100vh - 160px);
-  }
-  .palette::backdrop {
-    background: var(--scrim);
-    backdrop-filter: blur(6px);
+    max-height: calc(100dvh - 160px);
   }
   .palette__search {
     display: flex;
@@ -253,7 +249,7 @@
       margin-top: 12px;
     }
     .palette[open] {
-      max-height: calc(100vh - 24px);
+      max-height: calc(100dvh - 24px);
     }
     .palette__search {
       padding: 8px 8px 8px 16px;

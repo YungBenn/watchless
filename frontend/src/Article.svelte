@@ -34,10 +34,10 @@
     toc = tocOf(html);
   });
 
-  let shown = $state<number | null>(null);
+  let lightbox: Lightbox;
   function openFrame(e: MouseEvent) {
     const n = (e.target as Element).closest<HTMLElement>('[data-frame]')?.dataset.frame;
-    if (n) shown = inline.findIndex((f) => f.index === Number(n));
+    if (n) lightbox.open(inline.findIndex((f) => f.index === Number(n)));
   }
 
   let following = $state(true);
@@ -79,7 +79,7 @@
   </button>
 {/if}
 
-<Lightbox {videoId} frames={inline} bind:shown />
+<Lightbox {videoId} frames={inline} bind:this={lightbox} />
 
 <style>
   .article__head {

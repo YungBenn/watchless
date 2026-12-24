@@ -19,14 +19,14 @@ test('Frames show inline and open in a lightbox', async ({ page }) => {
   await images.nth(1).click();
   const box = page.getByRole('dialog', { name: 'Frame viewer' });
   await expect(box).toBeVisible();
-  await expect(box.locator('img')).toHaveAttribute('alt', /^Frame 2 at 0:02/);
+  await expect(box.getByRole('img')).toHaveAttribute('alt', /^Frame 2 at 0:02/);
   await page.keyboard.press('ArrowRight');
-  await expect(box.locator('img')).toHaveAttribute('alt', /^Frame 3 at 0:04/);
+  await expect(box.getByRole('img')).toHaveAttribute('alt', /^Frame 3 at 0:04/);
   await page.keyboard.press('ArrowRight');
-  await expect(box.locator('img')).toHaveAttribute('alt', /^Frame 3/);
+  await expect(box.getByRole('img')).toHaveAttribute('alt', /^Frame 3/);
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await expect(box.locator('img')).toHaveAttribute('alt', /^Frame 1 at 0:00/);
+  await expect(box.getByRole('img')).toHaveAttribute('alt', /^Frame 1 at 0:00/);
   await expect(box).toContainText('1 of 3');
 
   await page.keyboard.press('Escape');

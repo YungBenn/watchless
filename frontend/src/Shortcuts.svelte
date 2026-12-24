@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { swipeDown } from './lib/swipe';
   import { ui } from './lib/ui.svelte';
 
   let dialog = $state<HTMLDialogElement>();
@@ -18,7 +19,7 @@
   });
 </script>
 
-<dialog class="dialog keys" bind:this={dialog} aria-labelledby="keys-title" onclose={() => (ui.shortcuts = false)}>
+<dialog class="dialog keys" bind:this={dialog} aria-labelledby="keys-title" onclose={() => (ui.shortcuts = false)} closedby="any" {@attach swipeDown()}>
   <div class="keys__head">
     <h2 id="keys-title">Keyboard shortcuts</h2>
     <button class="esc" type="button" onclick={() => dialog?.close()}>esc</button>

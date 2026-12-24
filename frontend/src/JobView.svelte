@@ -3,6 +3,7 @@
   import { duration } from './lib/article';
   import { job as jobs } from './lib/job.svelte';
   import { library } from './lib/library.svelte';
+  import { swipeDown } from './lib/swipe';
   import { ui } from './lib/ui.svelte';
   import Article from './Article.svelte';
   import RegenerateDialog from './RegenerateDialog.svelte';
@@ -84,6 +85,10 @@
       {#if running}
         <button class="pill" type="button" onclick={() => ((failure = ''), dialog?.showModal())}>Cancel</button>
       {/if}
+    {/snippet}
+    {#snippet below()}
+      <!-- Where the Stages scroll away with the page, the bar keeps their progress in view. -->
+      {#if running}<div class="line" aria-hidden="true"><div style:width="{overall}%"></div></div>{/if}
     {/snippet}
   </TopBar>
 
@@ -182,7 +187,7 @@
 
 <RegenerateDialog bind:this={regenerating} />
 
-<dialog class="dialog" bind:this={dialog} aria-labelledby="cancel-title">
+<dialog class="dialog" bind:this={dialog} aria-labelledby="cancel-title" closedby="any" {@attach swipeDown()}>
   <h2 id="cancel-title">Cancel this Job?</h2>
   <p>
     {#if job.kind === 'regenerate'}
@@ -276,6 +281,16 @@
     background: var(--ink);
     transition: width 300ms var(--ease);
   }
+  .line {
+    display: none;
+    height: 3px;
+    background: var(--surf);
+  }
+  .line div {
+    height: 3px;
+    background: var(--progress);
+    transition: width 300ms var(--ease);
+  }
   .bar.is-failed div {
     background: var(--err);
   }
@@ -293,6 +308,7 @@
     padding: 13px 12px;
     border-radius: 10px;
     border-bottom: 1px solid var(--line);
+    transition: background-color 200ms var(--ease);
   }
   .stage.is-running {
     border-bottom-color: transparent;
@@ -440,6 +456,9 @@
     }
     .progress {
       position: static;
+    }
+    .line {
+      display: block;
     }
   }
   @media (max-width: 720px) {

@@ -4,6 +4,7 @@
   import { job as jobs } from './lib/job.svelte';
   import { prefs, type FontSize } from './lib/prefs.svelte';
   import { readPosition, saveReadPosition } from './lib/progress';
+  import { swipeDown } from './lib/swipe';
   import { ui } from './lib/ui.svelte';
   import Icon from './Icon.svelte';
   import Article from './Article.svelte';
@@ -93,6 +94,12 @@
   }
 
   let sheet = $state<HTMLDialogElement>();
+  /** The contents open at the section being read. */
+  function contents() {
+    sheet?.showModal();
+    const here = sheet?.querySelector<HTMLElement>('.is-current');
+    if (sheet && here) sheet.scrollTop = here.offsetTop - sheet.clientHeight / 2;
+  }
   function jump(id: string) {
     sheet?.close();
     document.getElementById(id)?.scrollIntoView();
@@ -184,13 +191,13 @@
   </main>
 
   <nav class="tools" aria-label="Reading tools">
-    {#if toc.length}<button type="button" onclick={() => sheet?.showModal()}>Contents</button>{/if}
+    {#if toc.length}<button type="button" onclick={contents}>Contents</button>{/if}
     <button type="button" aria-label="Text size, now {size.label.replace(' text', '')}" onclick={cycleSize}>Aa <span class="mono tools__size">{size.short}</span></button>
     <button type="button" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
     <button class="tools__more" type="button" aria-label="More actions" popovertarget="more"><Icon name="more" size={18} /></button>
   </nav>
 
-  <div class="dialog more" id="more" popover role="group" aria-label="Article actions" bind:this={more}>
+  <div class="dialog more" id="more" popover role="group" aria-label="Article actions" bind:this={more} {@attach swipeDown()}>
     <button class="mid" type="button" onclick={pick(copy)}>Copy Markdown <span class="kbd" aria-hidden="true">⌘⇧C</span></button>
     <button type="button" onclick={pick(download)}>Download .md</button>
     <button type="button" disabled={jobs.current?.status === 'running'} onclick={pick(regenerate)}>Regenerate</button>
@@ -199,7 +206,7 @@
 
   <RegenerateDialog bind:this={dialog} />
 
-  <dialog class="dialog sheet" bind:this={sheet} aria-labelledby="sheet-title">
+  <dialog class="dialog sheet" bind:this={sheet} aria-labelledby="sheet-title" closedby="any" {@attach swipeDown()}>
     <div class="sheet__head">
       <h2 id="sheet-title">Contents <span class="mono sheet__min">{stats.minutes} min</span></h2>
       <button class="sheet__done" type="button" onclick={() => sheet?.close()}>Done</button>
@@ -271,6 +278,17 @@
       margin: 0;
       padding: 6px;
       border-radius: 14px;
+      transform-origin: calc(100% - 18px) 0; /* its button */
+    }
+    .more:not(:popover-open) {
+      scale: 0.92;
+      translate: none;
+    }
+    @starting-style {
+      .more:popover-open {
+        scale: 0.92;
+        translate: none;
+      }
     }
     .more::backdrop {
       background: none;
@@ -475,7 +493,13 @@
     background: var(--hl);
   }
 
+  .sheet {
+    max-height: 80dvh;
+  }
   .sheet__head {
+    position: sticky;
+    top: 0;
+    background: var(--raise);
     display: flex;
     align-items: center;
     justify-content: space-between;

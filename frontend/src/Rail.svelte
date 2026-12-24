@@ -2,6 +2,7 @@
   import { STAGE_LABELS, type LibraryEntry } from './lib/api';
   import { job } from './lib/job.svelte';
   import { library, matches } from './lib/library.svelte';
+  import { swipeDown } from './lib/swipe';
   import { ui } from './lib/ui.svelte';
   import Icon from './Icon.svelte';
 
@@ -96,7 +97,7 @@
   </ul>
 </aside>
 
-<dialog class="dialog" bind:this={dialog} aria-labelledby="delete-title" onclose={() => (doomed = null)}>
+<dialog class="dialog" bind:this={dialog} aria-labelledby="delete-title" closedby="any" {@attach swipeDown()}>
   <h2 id="delete-title">Delete this entry?</h2>
   <p><strong>{doomed?.title}</strong> and its Article, Frames and Transcript are removed from the Library. This can't be undone.</p>
   {#if failure}<p role="alert">{failure}</p>{/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiError, getEntry } from './lib/api';
   import { job } from './lib/job.svelte';
+  import { swipeDown } from './lib/swipe';
 
   /** Regenerate is a paid Claude run, so it asks first. Every Regenerate button opens this. */
   let { onstarted }: { onstarted?: (videoId: string) => void } = $props();
@@ -37,7 +38,7 @@
   }
 </script>
 
-<dialog class="dialog" bind:this={dialog} aria-labelledby="regenerate-title">
+<dialog class="dialog" bind:this={dialog} aria-labelledby="regenerate-title" closedby="any" {@attach swipeDown()}>
   <h2 id="regenerate-title">Regenerate this Article?</h2>
   <p>
     Claude writes the whole Article again from the stored Transcript and Frames{cost === null

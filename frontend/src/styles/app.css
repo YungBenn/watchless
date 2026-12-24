@@ -408,9 +408,45 @@ input[type='search']::-webkit-search-cancel-button {
   color: var(--ink);
   box-shadow: var(--shadow-pop);
 }
-.dialog::backdrop {
+.dialog::backdrop,
+.palette::backdrop {
   background: var(--scrim);
   backdrop-filter: blur(6px);
+}
+/* They come and go in 200 ms; display and overlay wait, so the way out is seen too. */
+.dialog,
+.palette,
+.dialog::backdrop,
+.palette::backdrop {
+  overscroll-behavior: contain;
+  transition: 200ms var(--ease);
+  transition-property: opacity, translate, scale, display, overlay;
+  transition-behavior: allow-discrete;
+}
+.dialog:not([open], :popover-open),
+.palette:not([open]) {
+  opacity: 0;
+  translate: 0 8px;
+}
+.dialog:not([open], :popover-open)::backdrop,
+.palette:not([open])::backdrop {
+  opacity: 0;
+}
+@starting-style {
+  .dialog:is([open], :popover-open),
+  .palette[open] {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  .dialog:is([open], :popover-open)::backdrop,
+  .palette[open]::backdrop {
+    opacity: 0;
+  }
+}
+/* A Frame growing out of the Article into the viewer, and back. */
+::view-transition-group(frame) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease);
 }
 .dialog h2 {
   font-size: 20px;
@@ -455,6 +491,21 @@ input[type='search']::-webkit-search-cancel-button {
     padding: 24px 20px 32px;
     border-radius: 20px 20px 0 0;
     border-width: 1px 0 0;
+    transition-duration: 300ms;
+  }
+  .dialog:not([open], :popover-open) {
+    opacity: 1;
+    translate: 0 100%;
+  }
+  @starting-style {
+    .dialog:is([open], :popover-open) {
+      opacity: 1;
+      translate: 0 100%;
+    }
+  }
+  /* The page under a sheet stays put. */
+  html:has(dialog[open], .dialog:popover-open) {
+    overflow: hidden;
   }
   .dialog::before {
     content: '';
@@ -739,7 +790,8 @@ input[type='search']::-webkit-search-cancel-button {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::backdrop {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
