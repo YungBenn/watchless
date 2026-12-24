@@ -79,6 +79,8 @@ jobs:
       - name: Install dependencies
         run: |
           (cd backend && uv lock --check && uv venv && uv export -q --frozen --prune mlx-whisper | uv pip sync -)
+          # Pyright needs mlx-whisper itself to resolve its import, not what it depends on.
+          (cd backend && uv pip install --no-deps "$(uv export -q --frozen --no-hashes | grep -o '^mlx-whisper==[^ ]*')")
           (cd frontend && bun install --frozen-lockfile)
       - name: Backend format, lint and types
         run: cd backend && uv run ruff format --check . && uv run ruff check . && uv run pyright
@@ -104,6 +106,18 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Install ffmpeg
         run: sudo apt-get update -q && sudo apt-get install -q -y --no-install-recommends ffmpeg
+      # Linux has no VideoToolbox, so ffmpeg decodes in software here. The macOS job tests the real command.
+      - name: Drop VideoToolbox from ffmpeg calls
+        run: |
+          sudo tee /usr/local/bin/ffmpeg > /dev/null <<'EOF'
+          #!/bin/bash
+          args=()
+          while [ $# -gt 0 ]; do
+            if [ "$1 ${2-}" = "-hwaccel videotoolbox" ]; then shift 2; else args+=("$1"); shift; fi
+          done
+          exec /usr/bin/ffmpeg "${args[@]}"
+          EOF
+          sudo chmod +x /usr/local/bin/ffmpeg
       - name: Install dependencies
         run: |
           (cd backend && uv venv && uv export -q --frozen --prune mlx-whisper | uv pip sync -)
