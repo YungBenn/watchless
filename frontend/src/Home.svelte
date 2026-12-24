@@ -86,6 +86,7 @@
   .home {
     flex: 1;
     padding: 72px 120px 48px;
+    overflow-x: clip; /* a card sliding out of the Continue stack */
   }
   .home__setup {
     display: flex;

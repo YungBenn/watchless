@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { getEntry, type LibraryDetail } from './lib/api';
   import { excerptOf, splitTitle } from './lib/article';
   import { library } from './lib/library.svelte';
@@ -7,7 +8,8 @@
 
   /**
    * Up to three Articles fanned as a stack: the ones being read, most recent first, then unread ones.
-   * Articles read to the end drop out. ← and → bring the next card to the front.
+   * Articles read to the end drop out. A swipe or → sends the front card out and under the stack;
+   * ← plays that backwards.
    */
   const positions = readPositions();
   let picks = $derived(
@@ -41,22 +43,104 @@
 
   let front = $state(0);
   let n = $derived(cards.length);
+
+  let stack = $state<HTMLElement>();
+  /** The card sliding out and back in, and how far out it already was (px). */
+  let moving = $state<{ id: string; kind: 'out' | 'back'; from: number } | null>(null);
+
+  function step(by: 1 | -1, side: 1 | -1 = 1) {
+    if (n < 2 || !stack) return;
+    const old = front % n;
+    const next = (old + by + n) % n;
+    const mover = by > 0 ? old : next;
+    const from = parseFloat(getComputedStyle(stack.children[mover]).translate) || 0;
+    const focused = stack.contains(document.activeElement);
+    moving = { id: cards[mover].id, kind: by > 0 ? 'out' : 'back', from };
+    exit = side;
+    front = next;
+    dragging = false;
+    dx = 0;
+    // The old front card turns inert, which would drop the focus.
+    if (focused) tick().then(() => stack?.querySelector<HTMLElement>('.is-front')?.focus({ preventScroll: true }));
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'ArrowLeft') step(-1);
+    else return;
+    e.preventDefault();
+  }
+
+  // Dragging: the front card follows the pointer; only letting go far enough, or a flick, commits.
+  let dx = $state(0);
+  let dragging = $state(false);
+  let exit = $state(1);
+  let press: { id: number; x: number; at: number } | null = null;
+  let dragged = false;
+
+  function onpointerdown(e: PointerEvent) {
+    dragged = false;
+    if (n < 2 || !e.isPrimary || e.button) return;
+    moving = null;
+    press = { id: e.pointerId, x: e.clientX, at: e.timeStamp };
+  }
+  function onpointermove(e: PointerEvent & { currentTarget: HTMLElement }) {
+    if (e.pointerId !== press?.id) return;
+    if (!e.buttons) return release();
+    if (!dragging) {
+      if (Math.abs(e.clientX - press.x) < 8) return; // still a tap
+      dragging = dragged = true;
+      press.x = e.clientX;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    dx = e.clientX - press.x;
+  }
+  function onpointerup(e: PointerEvent & { currentTarget: HTMLElement }) {
+    if (e.pointerId !== press?.id) return;
+    const far = Math.abs(dx) > e.currentTarget.offsetWidth / 4;
+    const flick = Math.abs(dx) > 24 && e.timeStamp - press.at < 250;
+    if (dragging && (far || flick)) step(1, dx > 0 ? 1 : -1);
+    release();
+  }
+  function release() {
+    press = null;
+    dragging = false;
+    dx = 0;
+  }
+  function open(e: MouseEvent, id: string) {
+    if (dragged && e.detail) return; // the click that ends a drag; the keyboard's has no detail
+    ui.open(id);
+  }
+
   const FAN = ['rotate(1.5deg)', 'translate(-22px, 16px) rotate(-5deg)', 'translate(24px, 28px) rotate(6.5deg)'];
 </script>
 
 {#if n}
   <section class="stack" aria-label="Continue reading">
-    <div class="stack__cards">
+    <div class="stack__cards" bind:this={stack}>
       {#each cards as card, i (card.id)}
         {@const at = (i - (front % n) + n) % n}
         <button
           class="card"
           class:is-front={at === 0}
+          class:is-dragging={dragging && at === 0}
+          class:is-peek={dragging && at === 1}
+          class:is-out={moving?.id === card.id && moving.kind === 'out'}
+          class:is-back={moving?.id === card.id && moving.kind === 'back'}
           type="button"
           inert={at !== 0}
           style:transform={FAN[at]}
           style:z-index={3 - at}
-          onclick={() => ui.open(card.id)}
+          style:--dx={at === 0 ? dx : 0}
+          style:--from={moving?.from ?? 0}
+          style:--exit={exit}
+          onclick={(e) => open(e, card.id)}
+          {onkeydown}
+          {onpointerdown}
+          {onpointermove}
+          {onpointerup}
+          onpointercancel={release}
         >
           <span class="card__top label">
             <span>{card.pct ? 'Continue reading' : 'Not started'}</span>
@@ -77,9 +161,9 @@
     </div>
     {#if n > 1}
       <div class="stack__nav">
-        <button class="pill pill--icon" type="button" aria-label="Previous article" onclick={() => (front = (front + n - 1) % n)}>←</button>
+        <button class="pill pill--icon" type="button" aria-label="Previous article" onclick={() => step(-1)} {onkeydown}>←</button>
         <span class="mono stack__pos" role="status">{(front % n) + 1} / {n}</span>
-        <button class="pill pill--icon" type="button" aria-label="Next article" onclick={() => (front = (front + 1) % n)}>→</button>
+        <button class="pill pill--icon" type="button" aria-label="Next article" onclick={() => step(1)} {onkeydown}>→</button>
       </div>
     {/if}
   </section>
@@ -97,6 +181,7 @@
   .stack__cards {
     position: relative;
     height: 372px;
+    container-type: inline-size; /* cards slide out by its width */
   }
   .card {
     position: absolute;
@@ -114,14 +199,67 @@
     color: var(--ink);
     text-align: left;
     overflow: hidden;
+    touch-action: pan-y pinch-zoom; /* sideways is the stack's, the rest stays the page's */
+    /* transform is the place in the fan; translate and rotate are the drag and the slide on top of it. */
+    translate: calc(var(--dx) * 1px);
+    rotate: calc(var(--dx) * 0.04deg);
+    transition: 440ms var(--ease);
+    transition-property: transform, translate, rotate, background-color, box-shadow;
+  }
+  .card.is-dragging,
+  .card.is-out,
+  .card.is-back {
+    transition-property: transform, background-color, box-shadow;
+  }
+  /* Out over the stack and in under it, or the reverse: the depth changes while the card is clear. */
+  .card.is-out {
+    animation:
+      stack-out 440ms var(--ease),
+      stack-over 180ms step-end;
+  }
+  .card.is-back {
+    animation:
+      stack-back 440ms var(--ease),
+      stack-under 180ms step-end;
+  }
+  @keyframes stack-out {
+    from {
+      translate: calc(var(--from) * 1px);
+      rotate: calc(var(--from) * 0.04deg);
+    }
+    40% {
+      translate: calc(var(--exit) * 100cqw);
+      rotate: calc(var(--exit) * 4deg);
+    }
+  }
+  @keyframes stack-back {
+    from {
+      translate: calc(var(--from) * 1px);
+      rotate: calc(var(--from) * 0.04deg);
+    }
+    40% {
+      translate: 100cqw;
+      rotate: 4deg;
+    }
+  }
+  @keyframes stack-over {
+    from {
+      z-index: 4;
+    }
+  }
+  @keyframes stack-under {
+    from {
+      z-index: 0;
+    }
   }
   .card.is-front {
     background: var(--surf);
     box-shadow: var(--shadow-card);
   }
-  /* The cards behind are only paper: their text would stick out at the edges. */
-  .card:not(.is-front) > * {
+  /* The cards behind are only paper: their text would stick out at the edges. It goes once covered. */
+  .card:not(.is-front, .is-peek) > * {
     visibility: hidden;
+    transition: visibility 0s 300ms;
   }
   .card__top {
     display: flex;
@@ -196,6 +334,17 @@
     text-align: center;
     font-size: 12px;
     color: var(--sec);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* A swipe still works, but nothing travels: the cards swap on release. */
+    .card {
+      translate: none;
+      rotate: none;
+    }
+    .card.is-peek > * {
+      visibility: hidden;
+    }
   }
 
   @media (max-width: 720px) {

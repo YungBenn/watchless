@@ -7,7 +7,7 @@
     ['Search the Library', '⌘K'],
     ['Hide or show the Library rail', '[  ]'],
     ['Copy the Article as Markdown', '⌘⇧C'],
-    ['Previous or next Frame', '←  →'],
+    ['Previous or next Frame, or card to continue', '←  →'],
     ['Close', 'esc'],
     ['Show this list', '?'],
   ];
