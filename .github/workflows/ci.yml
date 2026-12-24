@@ -24,14 +24,24 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# CI runs only the backend tests. Format, lint, typecheck, the build and the E2E tests run locally with make gate.
-# Apple Silicon: mlx-whisper installs only there, and Frames use VideoToolbox decoding.
+permissions:
+  contents: read
+
+# Bash by name also stops a step when the first half of a pipe fails.
+defaults:
+  run:
+    shell: bash
+
+# Together the jobs run what make gate runs. Only the backend tests need a Mac: Frames use VideoToolbox decoding there.
+# The rest runs on Linux, which starts sooner, without Whisper: the fake adapters never import it, and on Linux it
+# would pull in several GB of CUDA packages.
 # A merge commit from a pull request is skipped: the pull request already ran CI on the merged code.
 jobs:
   test:
-    if: ${{ github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request') }}
+    name: Backend tests (macOS)
+    if: &not-merge ${{ github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request') }}
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -39,7 +49,81 @@ jobs:
           enable-cache: true
       - name: Install ffmpeg
         run: brew install ffmpeg
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
       - name: Install dependencies
-        run: cd backend && uv sync
+        run: cd backend && uv sync --locked
+      # The tests mostly wait on a server of their own, so the files run four at a time.
+      # xargs fails when any file fails.
       - name: Test
-        run: cd backend && uv run pytest -q
+        working-directory: backend
+        run: |
+          printf '%s\n' tests/test_*.py | xargs -P 4 -I{} sh -c '
+            out=$(uv run --no-sync pytest -q --durations=3 "$1" 2>&1); code=$?
+            printf "== %s\n%s\n" "$1" "$out"; exit $code' _ {}
+
+  checks:
+    name: Format, lint, types and build
+    if: *not-merge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      UV_NO_SYNC: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: |
+          (cd backend && uv lock --check && uv venv && uv export -q --frozen --prune mlx-whisper | uv pip sync -)
+          # Pyright needs mlx-whisper itself to resolve its import, not what it depends on.
+          (cd backend && uv pip install --no-deps "$(uv export -q --frozen --no-hashes | grep -o '^mlx-whisper==[^ ]*')")
+          (cd frontend && bun install --frozen-lockfile)
+      - name: Backend format, lint and types
+        run: cd backend && uv run ruff format --check . && uv run ruff check . && uv run pyright
+      - name: Frontend types, lint and build
+        run: cd frontend && bun run check && bun run lint && bun run build
+
+  e2e:
+    name: E2E tests (${{ matrix.shard }}/4)
+    if: *not-merge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      UV_NO_SYNC: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - uses: oven-sh/setup-bun@v2
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -q -y --no-install-recommends ffmpeg
+      # Linux has no VideoToolbox, so ffmpeg decodes in software here. The macOS job tests the real command.
+      - name: Drop VideoToolbox from ffmpeg calls
+        run: |
+          sudo tee /usr/local/bin/ffmpeg > /dev/null <<'EOF'
+          #!/bin/bash
+          args=()
+          while [ $# -gt 0 ]; do
+            if [ "$1 ${2-}" = "-hwaccel videotoolbox" ]; then shift 2; else args+=("$1"); shift; fi
+          done
+          exec /usr/bin/ffmpeg "${args[@]}"
+          EOF
+          sudo chmod +x /usr/local/bin/ffmpeg
+      - name: Install dependencies
+        run: |
+          (cd backend && uv venv && uv export -q --frozen --prune mlx-whisper | uv pip sync -)
+          (cd frontend && bun install --frozen-lockfile && bunx playwright install --with-deps --only-shell chromium)
+      - name: Build
+        run: cd frontend && bun run build
+      # Every test starts from a clean server, so a shard can take any of them. Each shard still runs one at a time.
+      - name: Test
+        run: cd frontend && bunx playwright test --fully-parallel --shard=${{ matrix.shard }}/4

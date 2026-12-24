@@ -16,7 +16,12 @@ def run_job(client: httpx.Client, video_id: str) -> list[tuple[str, Any]]:
 
 
 def article_chunks(events: list[tuple[str, Any]]) -> str:
-    return "".join(e["text"] for name, e in events if name == "article")
+    """The whole text streamed so far: a snapshot carries what was written before the stream opened."""
+    return "".join(
+        e["article" if name == "snapshot" else "text"]
+        for name, e in events
+        if name in ("snapshot", "article")
+    )
 
 
 def test_health_reports_credentials(client: httpx.Client) -> None:
