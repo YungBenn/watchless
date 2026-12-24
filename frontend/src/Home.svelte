@@ -38,7 +38,7 @@
           {#if empty}
             <p class="hero__empty">
               <Icon name="book" size={20} />
-              <span>Your Library is empty. Every Video you read is kept here, searchable with <span class="kbd">⌘K</span></span>
+              <span>Your Library is empty. Every Video you read is kept here<span class="hero__key">, searchable with <span class="kbd">⌘K</span></span>.</span>
             </p>
           {/if}
         </section>
@@ -300,6 +300,9 @@
       padding: 0 10px 3px 8px;
       border-radius: 3px 8px 5px 9px;
       transform: rotate(-1.5deg);
+    }
+    .hero__key {
+      display: none;
     }
     .hero__lede {
       font-size: 16px;

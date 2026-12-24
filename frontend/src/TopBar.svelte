@@ -31,7 +31,7 @@
         <a class="bar__home" href="/" aria-label="Watchless home" onclick={home}><Logo /></a>
         <span class="bar__sep" aria-hidden="true">/</span>
         <button class="bar__lib" type="button" aria-expanded={ui.rail} onclick={() => (ui.rail = !ui.rail)}>
-          Library <span class="bar__key mono" aria-hidden="true">[</span>
+          Library <span class="kbd" aria-hidden="true">[</span>
         </button>
         <span class="bar__sep" aria-hidden="true">/</span>
         <span class="bar__title">{title}</span>
@@ -109,6 +109,9 @@
   }
   .bar__lib {
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     border: 0;
     padding: 0;
     background: none;
@@ -116,10 +119,6 @@
   }
   .bar__lib:hover {
     color: var(--ink);
-  }
-  .bar__key {
-    font-size: 11px;
-    color: var(--mut);
   }
   .bar__title {
     min-width: 0;

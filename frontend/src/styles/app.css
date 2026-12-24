@@ -249,7 +249,8 @@ input[type='search']::-webkit-search-cancel-button {
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 120ms var(--ease);
+  transition: 120ms var(--ease);
+  transition-property: background-color, scale;
 }
 .pill:hover {
   background: var(--surf);
@@ -290,7 +291,12 @@ input[type='search']::-webkit-search-cancel-button {
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: filter 120ms var(--ease);
+  transition: 120ms var(--ease);
+  transition-property: filter, scale;
+}
+.pill:active,
+.btn:active:not(:disabled) {
+  scale: 0.97;
 }
 .btn:hover:not(:disabled) {
   filter: brightness(0.96);

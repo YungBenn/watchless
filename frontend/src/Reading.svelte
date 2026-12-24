@@ -485,6 +485,14 @@
     font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
+    transition: 200ms var(--ease);
+    transition-property: opacity, translate;
+  }
+  @starting-style {
+    .toast {
+      opacity: 0;
+      translate: 0 12px;
+    }
   }
   .toast__dot {
     width: 8px;
@@ -598,6 +606,9 @@
       font-size: 14px;
       font-weight: 500;
       white-space: nowrap;
+    }
+    .tools button:active {
+      opacity: 0.6;
     }
     .tools button:focus-visible {
       outline-color: var(--hl);

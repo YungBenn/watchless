@@ -274,6 +274,16 @@
     color: var(--sec);
   }
   @media (hover: none) {
+    .rail__item {
+      padding-right: 48px;
+    }
+    .rail__delete {
+      right: 0;
+      width: 44px;
+      height: 44px;
+      margin-top: -22px;
+      background: none;
+    }
     .rail__delete:not(:disabled) {
       opacity: 1;
     }

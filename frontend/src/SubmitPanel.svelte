@@ -271,6 +271,14 @@
     padding: 12px;
     border-radius: 14px;
     background: var(--surf);
+    transition: 200ms var(--ease);
+    transition-property: opacity, translate;
+  }
+  @starting-style {
+    .preview {
+      opacity: 0;
+      translate: 0 -6px;
+    }
   }
   .preview__thumb {
     width: 128px;
@@ -338,6 +346,7 @@
     }
     .is-error .field__box {
       border-color: var(--err);
+      box-shadow: none;
     }
     input {
       font-size: 16px;
