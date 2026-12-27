@@ -17,7 +17,7 @@ def test_cap_is_one_per_minute_between_60_and_150() -> None:
 
 
 def test_thinning_is_even_and_keeps_what_is_shown_longest() -> None:
-    moments = [Moment(time=i, shown=9 if i % 3 == 1 else 2, ink=0) for i in range(150)]
+    moments = [Moment(time=i, shown=9 if i % 3 == 1 else 2, ink=0, grid=b"") for i in range(150)]
     assert thin(moments[:5], 60) == moments[:5]
     kept = thin(moments, 50)
     assert [m.time for m in kept] == list(range(1, 150, 3))
@@ -127,6 +127,53 @@ def test_a_long_drawing_is_also_shown_on_the_way(tmp_path: Path) -> None:
     times = times_of(make_video(tmp_path / "v.mp4", board(240, *boxes)), tmp_path, 240)
     assert times[-1] == 220
     assert 1 <= len(times) - 1 <= 3
+
+
+def bars(seconds: float, *drawn: str) -> str:
+    """An app window: menus and side bars that never change take up much of the picture."""
+    rows = "".join(f",drawbox=x={x}:y={y}:w=60:h=8:t=2:c=black" for x in (10, 80) for y in range(10, 350, 16))
+    return f"color=white:s=640x360:r=10:d={seconds}{rows}{''.join(drawn)}"
+
+
+def lines(number: int, start: float, end: float) -> str:
+    """Lines of code in the app window, different for each number, shown between two times."""
+    return "".join(
+        f",drawbox=x={170 + 40 * (row * number % 5)}:y={20 + 30 * row}:w={60 + 50 * ((row + number) % 4)}:h=12"
+        f":t=2:c=black:enable='gte(t,{start})*lt(t,{end})'"
+        for row in range(10)
+    )
+
+
+def test_each_change_inside_an_app_window_gives_a_frame(tmp_path: Path) -> None:
+    window = bars(20, *(lines(n, 5 * n, 5 * n + 5) for n in range(4)))
+    times = times_of(make_video(tmp_path / "v.mp4", window), tmp_path, 20)
+    assert [round(t) for t in times] == [0, 5, 10, 15]
+
+
+def test_a_speaker_moving_in_a_corner_gives_no_frames(tmp_path: Path) -> None:
+    # The whole corner sways from side to side, once every 3 s, next to one slide.
+    window = bars(20, lines(1, 0, 99))
+    speaker = "testsrc2=s=120x120:r=10:d=20,trim=end_frame=1,loop=199:1,setpts=N/10/TB"
+    video = tmp_path / "v.mp4"
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-filter_complex",
+         f"{window}[w];{speaker}[s];[w][s]overlay=x='480+30*sin(2*PI*t/3)':y=220,format=yuv420p[v]",
+         "-map", "[v]", str(video)],
+        check=True,
+    )  # fmt: skip
+    assert len(times_of(video, tmp_path, 20)) == 1
+
+
+def test_a_long_take_that_never_rests_gives_several_frames(tmp_path: Path) -> None:
+    # One camera move over a large scene, without a cut or a pause.
+    video = make_video(
+        tmp_path / "v.mp4",
+        "life=s=48x27:r=1:ratio=0.3:seed=5:mold=0,scale=1920:1080:flags=neighbor,"
+        "trim=end_frame=1,loop=599:1,setpts=N/10/TB,"
+        "crop=640:360:x='1280*t/60':y='720*t/60'",
+    )
+    times = times_of(video, tmp_path, 60)
+    assert 3 <= len(times) <= 6
 
 
 def test_a_plain_video_still_gives_a_frame(tmp_path: Path) -> None:

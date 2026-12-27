@@ -40,6 +40,8 @@ flowchart LR
    - **transcribe**: `mlx-whisper` (`whisper-large-v3-turbo`) runs on the Apple GPU and writes timestamped segments to `transcript.json`. YouTube captions are never used. When the Video has no speech, the segment list is empty and the Article is written from the Frames alone (a Visuals-only Article).
    - **frames**: ffmpeg reads the Video once, noting hard cuts and, twice a second, a small edge map that shows where the picture has lines, text or texture. From those, each picture in the Video (a slide, a drawing, a shot) gives one Frame, taken once it is complete rather than when it first appears:
      - drawing or adding to a picture keeps it the same picture; wiping it or moving on starts the next, also without a hard cut;
+     - a change in one part of the screen, such as another file in an editor or a dialog in an app, also starts the next picture, though the menus around it stay. Someone moving, in full or in a corner, does not;
+     - a shot that goes on without rest gives a Frame about every 20 seconds, when it looks different by then;
      - empty pictures give no Frame, and neither does one that was already shown. A logo that is always on screen does not count as content. A Video with nothing but empty pictures still gets one Frame;
      - a drawing that takes minutes is also shown on the way there.
 
@@ -50,7 +52,7 @@ flowchart LR
    - `[m:ss]` timestamps;
    - `[[F<n>: caption]]` markers where each Frame belongs, with one line on what it shows. Articles written before captions have `[[F<n>]]`, which still works.
 
-   The prompt also asks for an opening paragraph, plain written prose instead of transcribed speech, names and terms corrected from the title, description and Frames, and only Frames that show what the paragraph beside them is about.
+   The prompt also asks for an opening paragraph, plain written prose instead of transcribed speech, names and terms corrected from the title, description and Frames, and that Claude weighs each Frame before writing and places every one that helps the reader, beside the paragraph about what it shows.
 
    The text goes to the page as it comes in.
 5. **Save**: `article.md` is written in one atomic step, and only once the Article is whole.
