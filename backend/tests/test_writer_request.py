@@ -56,6 +56,11 @@ def test_prompt_states_every_rule(tmp_path: Path) -> None:
         "[m:ss]",
         "[h:mm:ss]",
         "[[F3]]",
+        "short opening paragraph",
+        "correct them from the title",
+        "Write only what the video says or shows",
+        "empty or nearly empty screens",
+        "only the clearest and most complete one",
     ]:
         assert rule in system
 
