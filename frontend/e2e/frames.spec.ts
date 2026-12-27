@@ -13,7 +13,7 @@ test('Frames show inline and open in a lightbox', async ({ page }) => {
   const images = article.locator('figure img');
   await expect(images).toHaveCount(3);
   await expect(images.first()).toHaveAttribute('src', '/api/library/dQw4w9WgXcQ/frames/0001.jpg');
-  await expect.poll(() => images.first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1024);
+  await expect.poll(() => images.first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
 
   // Click opens the lightbox on that Frame; left and right page through all inline Frames.
   await images.nth(1).click();

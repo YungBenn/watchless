@@ -39,7 +39,7 @@
     if (stage.status === 'failed' && job.error) return job.error.message;
     if (name === 'download') return '720p video with audio';
     if (name === 'transcribe') return `Transcribed locally from the audio${language ? ` · ${language}` : ''}`;
-    if (name === 'frames') return job.frames.length ? `${job.frames.length} Frames, one at each scene change` : 'A Frame at each scene change';
+    if (name === 'frames') return job.frames.length ? `${job.frames.length} Frames, one of each picture` : 'A Frame of each picture';
     return stage.status === 'running' && sections ? `Section ${sections} · streams in as it's written` : "Streams in as it's written";
   }
   function status(name: StageName) {
