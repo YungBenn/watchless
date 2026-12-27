@@ -77,7 +77,7 @@ Paste URL
 
 - **Super detailed article** in the video's own language, with sections that follow the video's chapters, keeping every point, example and number.
 - **Clickable timestamps**: every `[12:34]` in the article opens the YouTube video at that exact moment.
-- **Frames inside the article**: important slides, code and charts appear where they are discussed (Claude places frame markers like `[[F12]]`, which the page turns into images).
+- **Frames inside the article**: important slides, code and charts appear where they are discussed (Claude places frame markers like `[[F12: caption]]`, which the page turns into captioned images).
 - **Live progress**: download → transcribe → analyze screens → write, then the article text appears as it is generated. Refreshing the page reconnects to a job in progress.
 - **Library**: all past videos, opened instantly from a `Cmd+K` search or a slide-over rail. The start page shows the most recent ones and a stack of Articles to continue reading where they were left.
 - **Copy or download** the article as Markdown.

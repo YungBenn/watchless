@@ -1,14 +1,14 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Frame } from './lib/api';
-  import { clock } from './lib/article';
+  import { clock, frameAlt, type InlineFrame } from './lib/article';
   import { swipeDown } from './lib/swipe';
 
   /**
    * The Frames full size, in a strip that scrolls from one to the next. A Frame grows out of its place in
    * the Article and goes back there. A native <dialog> gives the focus trap and Esc.
    */
-  let { videoId, frames }: { videoId: string; frames: Frame[] } = $props();
+  let { videoId, frames }: { videoId: string; frames: InlineFrame[] } = $props();
 
   let dialog: HTMLDialogElement;
   let strip = $state<HTMLElement>();
@@ -101,7 +101,7 @@
           <div class="lightbox__slide" aria-hidden={i !== shown}>
             <img
               src="/api/library/{videoId}/frames/{f.file}"
-              alt="Frame {f.index} at {clock(f.time)}"
+              alt={frameAlt(f, f.caption)}
               loading={Math.abs(i - (shown ?? 0)) < 2 ? 'eager' : 'lazy'}
               style:view-transition-name={i === shown ? 'frame' : null}
             />
@@ -111,7 +111,7 @@
       <button class="lightbox__step" type="button" aria-label="Next Frame" disabled={shown === frames.length - 1} onclick={() => step(1)}>→</button>
     </div>
     <p class="lightbox__caption">
-      <span class="mono">{clock(frame.time)}</span>&nbsp; Frame {frame.index} &nbsp;·&nbsp; {(shown ?? 0) + 1} of {frames.length}
+      <span class="mono">{clock(frame.time)}</span>&nbsp; {frame.caption || `Frame ${frame.index}`} &nbsp;·&nbsp; {(shown ?? 0) + 1} of {frames.length}
     </p>
   {/if}
 </dialog>

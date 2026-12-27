@@ -43,7 +43,7 @@ flowchart LR
 4. **write**: the Writer sends Claude one request with the metadata, the timestamped Transcript and every Frame as an inline image. Claude streams back Markdown:
    - a first `<!-- language: xx -->` line with the Article language, which the server takes off and saves;
    - `[m:ss]` timestamps;
-   - `[[F<n>]]` markers where each Frame belongs.
+   - `[[F<n>: caption]]` markers where each Frame belongs, with one line on what it shows. Articles written before captions have `[[F<n>]]`, which still works.
 
    The prompt also asks for an opening paragraph, plain written prose instead of transcribed speech, names and terms corrected from the title, description and Frames, and only Frames that show what the paragraph beside them is about.
 
@@ -65,7 +65,7 @@ library/<video-id>/
   transcript.json       {language, segments: [{start, end, text}]}; no segments = no speech
   frames.json           [{index, time, file}]
   frames/0001.jpg ...   the Frames
-  article.md            <!-- language: xx --> line, then the Markdown Article
+  article.md            <!-- language: xx --> line, then the Markdown Article with its [[F<n>: caption]] markers
   article.partial.md    instead of article.md when writing stopped partway
 ```
 
@@ -132,7 +132,7 @@ Every file is written atomically: to a temporary file first, then renamed.
 | `Lightbox.svelte` | Frame viewer with left/right keys and `Esc`. |
 | `Shortcuts.svelte` | The keyboard shortcut list. |
 | `lib/api.ts` | Typed API calls. |
-| `lib/article.ts` | Markdown rendering through `marked` and `DOMPurify`. Turns `[12:34]` into YouTube links and `[[F3]]` into Frame images, and builds the table of contents. |
+| `lib/article.ts` | Markdown rendering through `marked` and `DOMPurify`. Turns `[12:34]` into YouTube links and `[[F3: caption]]` into captioned Frame images, and builds the table of contents. |
 | `lib/progress.ts` | Where each Article was left, kept in the browser's local storage. |
 | `lib/*.svelte.ts` | Shared state: the Job (including its SSE subscription), Library, preferences (theme, font size) and UI. |
 
