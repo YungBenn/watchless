@@ -45,6 +45,8 @@ flowchart LR
    - `[m:ss]` timestamps;
    - `[[F<n>]]` markers where each Frame belongs.
 
+   The prompt also asks for an opening paragraph, plain written prose instead of transcribed speech, names and terms corrected from the title, description and Frames, and only Frames that show what the paragraph beside them is about.
+
    The text goes to the page as it comes in.
 5. **Save**: `article.md` is written in one atomic step, and only once the Article is whole.
 
