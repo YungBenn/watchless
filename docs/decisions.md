@@ -1,5 +1,7 @@
 # Decisions
 
+- A change in part of the screen gives a new Frame, measured against how much the shot moves anyway - in an app or on slides with a fixed layout most of the picture never changes, so whole recordings gave one Frame (2026-12-27)
+- The Writer has no minimum number of Frames, only the task to weigh each one - a quota would bring back pictures that add nothing (2026-12-27)
 - A Frame is taken when its picture is complete, not at the scene change - slides and boards often cut in empty and fill up later, so the first moment was the worst one (2026-12-27)
 - Pictures are compared as 96x54 edge maps held in plain integers, with no image library - fast enough for hours of Video without a new dependency (2026-12-27)
 - A swipe in either direction on the Continue stack brings up the next card; only ← goes back - the stack is a deck, as in both reference recordings, and the arrow buttons never push a card over the link form (2026-12-22)

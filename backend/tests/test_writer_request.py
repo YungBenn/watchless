@@ -62,6 +62,10 @@ def test_prompt_states_every_rule(tmp_path: Path) -> None:
         "Write only what the video says or shows",
         "empty or nearly empty screens",
         "only the clearest and most complete one",
+        "go through the Frames one by one",
+        "place every Frame that helps",
+        "several when it covers several things",
+        "at a different step, or with different content, is not the same thing",
     ]:
         assert rule in system
 

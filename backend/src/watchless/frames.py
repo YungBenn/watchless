@@ -8,6 +8,7 @@ import tempfile
 from bisect import bisect_right
 from dataclasses import dataclass
 from itertools import pairwise
+from operator import gt
 from pathlib import Path
 
 from watchless.video_source import Progress
@@ -34,6 +35,11 @@ OVERLAY = 0.05
 """A logo that is always on screen takes up no more than this share of the grid."""
 LOST = 0.3
 """When this share of a picture's ink is gone, it has made way for another one."""
+FADED = bytes(max(0, int(0.6 * value) - 4) for value in range(256))
+"""A cell has lost what it showed when it drops below this, given how bright it was."""
+CHANGED = 0.006
+"""When what this share of the whole grid showed is gone, a part of the screen shows something else, such
+as the code in an editor or a dialog, even though the menus and bars around it stay."""
 STILL = 0.15
 """Two samples that differ in less than this share of their ink show a picture at rest."""
 COMPLETE = 0.98
@@ -42,6 +48,11 @@ MIN_SHOWN = 1.5
 """Seconds a picture must stay to count, unless its shot has nothing better."""
 PROGRESS_GAP = 60.0
 """Seconds after which a picture that is still being drawn may also be shown on the way."""
+LONG_GAP = 20.0
+"""Seconds of Video in which one Frame is taken anyway if the picture looks different from every
+other, as in a walk through a place filmed in one take."""
+DIFFERENT = 0.1
+"""A picture looks different when this share of what another one showed is gone, also when both are moving."""
 
 
 @dataclass
@@ -59,6 +70,8 @@ class Sample:
     """One bit per grid cell, set where it is inked."""
     detail: int
     """How strong the edges are in total: it grows as a picture is drawn and drops while it fades."""
+    grid: bytes
+    """How strong the edges are in each cell."""
 
 
 @dataclass
@@ -67,6 +80,7 @@ class Moment:
     shown: float
     """Seconds its picture stays on screen."""
     ink: int
+    grid: bytes
 
 
 def frame_cap(duration: float) -> int:
@@ -86,9 +100,29 @@ def alike(a: Sample | Moment, b: Sample | Moment, tolerance: float) -> bool:
     return (a.ink ^ b.ink).bit_count() <= tolerance * (a.ink | b.ink).bit_count()
 
 
-def pictures(shot: list[Sample]) -> list[list[Sample]]:
+def lost(a: Sample | Moment, b: Sample | Moment) -> int:
+    """How many cells no longer show in b what they showed in a."""
+    return sum(map(gt, a.grid.translate(FADED), b.grid))
+
+
+def part_changed(shot: list[Sample]) -> float:
+    """How many cells must be lost for a part of the picture to count as changed: more than keep changing
+    anyway, so that a speaker who moves, in full or in a corner, is not a new picture each time."""
+    moving = sorted(lost(a, b) for a, b in pairwise(shot))
+    return max(CHANGED * CELLS, 2 * moving[len(moving) * 4 // 5] if moving else 0)
+
+
+def same(a: Moment, b: Moment) -> bool:
+    return alike(a, b, 0.05) and within(a, b, CHANGED * CELLS)
+
+
+def within(a: Moment, b: Moment, cells: float) -> bool:
+    return max(lost(a, b), lost(b, a)) < cells
+
+
+def pictures(shot: list[Sample], changed: float) -> list[list[Sample]]:
     """The samples of each picture in a shot. Drawing more onto a picture keeps it the same one; wiping
-    it, or moving on without a hard cut, starts the next."""
+    it, changing a part of it, or moving on without a hard cut, starts the next."""
     still = [
         s
         for i, s in enumerate(shot)
@@ -99,7 +133,11 @@ def pictures(shot: list[Sample]) -> list[list[Sample]]:
     found: list[list[Sample]] = []
     fullest = still[0]
     for sample in still:
-        if found and (fullest.ink & ~sample.ink).bit_count() <= LOST * fullest.ink.bit_count():
+        if (
+            found
+            and (fullest.ink & ~sample.ink).bit_count() <= LOST * fullest.ink.bit_count()
+            and lost(fullest, sample) < changed
+        ):
             found[-1].append(sample)
             fullest = max(fullest, sample, key=lambda s: s.detail)
         else:
@@ -122,7 +160,7 @@ def moments_of(picture: list[Sample], blank: float) -> list[Moment]:
         if sample.time >= due and sample.ink.bit_count() >= 1.5 * drawn:
             chosen.append(sample)
             due, drawn = sample.time + PROGRESS_GAP, sample.ink.bit_count()
-    return [Moment(s.time, shown, s.ink) for s in [*chosen, complete]]
+    return [Moment(s.time, shown, s.ink, s.grid) for s in [*chosen, complete]]
 
 
 def choose(samples: list[Sample], cuts: list[float]) -> list[Moment]:
@@ -145,9 +183,14 @@ def choose(samples: list[Sample], cuts: list[float]) -> list[Moment]:
     blank = BLANK * CELLS
     kept: list[Moment] = []
     for shot in shots.values():
-        for picture in pictures(shot):
+        changed = part_changed(shot)
+        moves = changed > CHANGED * CELLS
+        for picture in pictures(shot, changed):
             for moment in moments_of(picture, blank):
-                if (moment.ink & ~overlay).bit_count() <= blank or any(alike(moment, k, 0.05) for k in kept):
+                if (moment.ink & ~overlay).bit_count() <= blank or any(same(moment, k) for k in kept):
+                    continue
+                # Someone who moves and then sits as before is not a new picture either.
+                if moves and any(k.time >= shot[0].time and within(moment, k, changed) for k in kept):
                     continue
                 if kept and moment.time - kept[-1].time < MIN_GAP:
                     if moment.shown <= kept[-1].shown:
@@ -156,8 +199,24 @@ def choose(samples: list[Sample], cuts: list[float]) -> list[Moment]:
                 kept.append(moment)
     if not kept:  # nothing but empty pictures: the Article still gets the fullest one
         fullest = max(samples, key=lambda s: s.detail)
-        kept = [Moment(fullest.time, 0, fullest.ink)]
-    return kept
+        return [Moment(fullest.time, 0, fullest.ink, fullest.grid)]
+    return fill_gaps(kept, [s for s in samples if (s.ink & ~overlay).bit_count() > blank])
+
+
+def fill_gaps(kept: list[Moment], samples: list[Sample]) -> list[Moment]:
+    """Adds the sharpest picture of every long stretch without a Frame, if it looks different."""
+    filled = list(kept)
+    stretches: dict[int, list[Sample]] = {}
+    for sample in samples:
+        stretches.setdefault(int(sample.time / LONG_GAP), []).append(sample)
+    for stretch in stretches.values():
+        free = [s for s in stretch if all(abs(s.time - f.time) >= LONG_GAP / 2 for f in filled)]
+        if not free:
+            continue
+        best = max(free, key=lambda s: s.detail)
+        if all(lost(f, best) >= DIFFERENT * f.ink.bit_count() for f in filled):
+            filled.append(Moment(best.time, 0, best.ink, best.grid))
+    return sorted(filled, key=lambda m: m.time)
 
 
 def scan(video: Path, duration: float, progress: Progress) -> tuple[list[Sample], list[float]]:
@@ -197,7 +256,7 @@ def scan(video: Path, duration: float, progress: Progress) -> tuple[list[Sample]
         for name, time in re.findall(rb"\[showinfo@(cut|sample) .*pts_time:(\S+)", log.read()):
             times[name].append(float(time))
     samples = [
-        Sample(time, int(grid.translate(INKED), 2), sum(grid))
+        Sample(time, int(grid.translate(INKED), 2), sum(grid), grid)
         for time, grid in zip(times[b"sample"], grids, strict=True)
     ]
     return samples, times[b"cut"]
