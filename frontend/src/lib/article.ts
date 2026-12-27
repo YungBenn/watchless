@@ -2,29 +2,46 @@ import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import type { Frame, LibraryDetail } from './api';
 
-const MARKER = /\[\[F(\d+)\]\]/g;
+/** `[[F3: caption]]`, or `[[F3]]` in Articles written before captions. A caption may hold brackets, as in a[0]. */
+const MARKER = /\[\[F(\d+)(?::[ \t]*([^\n]*?))?[ \t]*\]\](?!\])/g;
+/** A marker still being streamed in, at the end of the text. */
+const OPEN_MARKER = /\[\[(?:F(?:\d+(?::(?:(?!\]\])[^\n])*)?)?)?\]?$/;
 
 const TIMESTAMP = /\[(?:(\d+):)?(\d{1,2}):(\d{2})\]/g;
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-/** The Frames the Article shows inline, in reading order, each once. */
-export function inlineFrames(markdown: string, frames: Frame[]): Frame[] {
-  const order = [...new Set([...markdown.matchAll(MARKER)].map((m) => Number(m[1])))];
-  return order.flatMap((n) => frames.filter((f) => f.index === n));
+export interface InlineFrame extends Frame {
+  /** What the Frame shows, as the Article says it; empty in Articles written before captions. */
+  caption: string;
 }
+
+/** The Frames the Article shows inline, in reading order, each once. */
+export function inlineFrames(markdown: string, frames: Frame[]): InlineFrame[] {
+  const captions = new Map<number, string>();
+  for (const [, n, caption = ''] of markdown.matchAll(MARKER)) {
+    if (!captions.has(Number(n))) captions.set(Number(n), caption);
+  }
+  return [...captions].flatMap(([n, caption]) => frames.filter((f) => f.index === n).map((f) => ({ ...f, caption })));
+}
+
+/** The text alternative of a Frame's image. */
+export const frameAlt = (frame: Frame, caption: string) =>
+  `Frame ${frame.index} at ${clock(frame.time)}${caption && `: ${caption}`}`;
+
+const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Article Markdown to safe HTML. `caret` adds the streaming caret after the last word. */
 export function renderArticle(markdown: string, videoId: string, frames: Frame[], caret = false): string {
-  // A marker still being streamed in ("[[F", "[[F1]") is not shown as text.
-  const source = markdown.replace(/\[\[F?\d*\]?$/, '').replace(MARKER, (_, n) => {
+  // A marker still being streamed in ("[[F", "[[F1: The") is not shown as text.
+  const source = markdown.replace(OPEN_MARKER, '').replace(MARKER, (_, n, caption = '') => {
     const frame = frames.find((f) => f.index === Number(n));
     if (!frame) return '';
     const src = `/api/library/${videoId}/frames/${frame.file}`;
     return (
       `\n\n<figure><button type="button" class="frame" data-frame="${frame.index}" aria-label="Open Frame ${frame.index} full size">` +
-      `<img src="${src}" alt="Frame ${frame.index} at ${clock(frame.time)}" loading="lazy"></button>` +
-      `<figcaption><span class="mono">${clock(frame.time)}</span><span>Frame ${frame.index}</span></figcaption></figure>\n\n`
+      `<img src="${src}" alt="${escapeHtml(frameAlt(frame, caption))}" loading="lazy"></button>` +
+      `<figcaption><span class="mono">${clock(frame.time)}</span><span>${escapeHtml(caption) || `Frame ${frame.index}`}</span></figcaption></figure>\n\n`
     );
   });
   // ponytail: re-parses the whole Article per chunk; fine up to long Articles, diff render if it ever lags.

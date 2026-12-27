@@ -71,7 +71,7 @@ The video walks through three scenes, each held for two seconds, to show how a c
 
 Every video starts on an ember slide [0:00]. It fills the whole picture with **one warm colour**, so the first Frame is easy to spot.
 
-[[F1]]
+[[F1: The ember slide, one warm colour from edge to edge]]
 
 ## The cut to ink [0:02]
 
@@ -80,7 +80,7 @@ Then the picture cuts to ink [0:02]. The change is large enough that scene detec
 - the colour flips from ember to near-black
 - nothing else moves
 
-[[F2]]
+[[F2: The ink slide right after the cut]]
 
 ## Ending on paper [0:04]
 
@@ -172,7 +172,7 @@ Rules for the article:
 4. Accuracy. Write only what the video says or shows. The transcript is made by speech recognition, so it mishears names, terms and numbers: correct them from the title, the description and the text visible in the Frames, and where it stays unclear, do not guess a detail. Keep the speaker's opinions and uncertainty as theirs, not as fact.
 5. Language. Write the whole article, headings included, in the language most of the transcript is spoken in, even when the title or description is in another language. Keep names, code and quoted on-screen text as they are. With no transcript, use the language of the title and the text on screen. Start your reply with one line naming that language as <!-- language: xx -->, where xx is its ISO 639-1 code, such as <!-- language: id --> for Indonesian.
 6. Timestamps. Mark where each point is made in the video with a timestamp in square brackets: [m:ss] for times under one hour, such as [4:05], and [h:mm:ss] from one hour on, such as [1:02:09]. Put the start time on each "## " heading, as in "## Setting up the project [3:12]", and add timestamps in the text for the main points. Use only times that exist in the video.
-7. Frames. Place a Frame's marker, such as [[F3]] for Frame 3, on a line of its own right after the paragraph that discusses what the Frame shows. Choose by what is in the image, not only by its time: it must show the very thing that paragraph is about. Place every Frame that helps the reader understand, such as a slide, diagram, chart, code, a demo step, a place or a product. Leave out Frames that add nothing: empty or nearly empty screens, half-drawn slides when a fuller one follows, blurred pictures, title and end cards, and someone just talking, unless who they are matters there. When several Frames show the same thing, place only the clearest and most complete one. Never put two Frames in a row without text about the second one between them. Use each marker at most once, keep them in time order, and never invent a number. Write out what a Frame shows that matters to the content, such as the code or numbers on a slide, because the reader may not look at every image.
+7. Frames. Place a Frame's marker with a caption, such as [[F3: The login form with both fields filled in]] for Frame 3, on a line of its own right after the paragraph that discusses what the Frame shows. The caption is one short line of plain text, without Markdown or a timestamp, in the language of the article. It names what the reader sees and why it matters there, and does not repeat the paragraph. Choose by what is in the image, not only by its time: it must show the very thing that paragraph is about. Place every Frame that helps the reader understand, such as a slide, diagram, chart, code, a demo step, a place or a product. Leave out Frames that add nothing: empty or nearly empty screens, half-drawn slides when a fuller one follows, blurred pictures, title and end cards, and someone just talking, unless who they are matters there. When several Frames show the same thing, place only the clearest and most complete one. Never put two Frames in a row without text about the second one between them. Use each marker at most once, keep them in time order, and never invent a number. Write out what a Frame shows that matters to the content, such as the code or numbers on a slide, because the reader may not look at every image.
 
 Write the article as an article, not as notes about a video: do not mention "the transcript" or "the Frames", and apart from the opening paragraph, do not add a preamble or closing remarks of your own. Reply with the language line and then the Markdown article only."""
 

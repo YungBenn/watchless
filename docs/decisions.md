@@ -8,3 +8,4 @@
 - Dialogs, sheets, the search and the Frame viewer close on a click or tap outside; for a question that means Cancel - what people expect, and nothing is ever confirmed that way (2026-12-22)
 - The Frame viewer is a native scroll-snap strip opened with a view transition, with no gallery library - swiping, trackpads and interruption come from the browser, and without support it just opens (2026-12-22)
 - Closing the Frame viewer returns to the Frame last seen, not the one first opened - the reader ends up at the text about it (2026-12-22)
+- A Frame marker may carry a caption, `[[F3: caption]]`, stored in article.md - an image is clear on its own, and Articles with plain `[[F3]]` markers still open (2026-12-27)
