@@ -15,7 +15,7 @@ The timestamped text of everything spoken in a Video, produced by Watchless itse
 _Avoid_: Captions, subtitles
 
 **Frame**:
-A still image taken from a Video at a moment where the picture changes, kept with its timestamp.
+A still image of one picture a Video shows, such as a slide or a drawing, taken once that picture is complete and kept with its timestamp. An empty picture gives no Frame.
 _Avoid_: Screenshot, screen capture, snapshot
 
 ### Output

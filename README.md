@@ -60,7 +60,7 @@ Tools like Gemini only write a really detailed summary of a YouTube video when t
 
 - **Complete Articles, not summaries.** Every point, example, number, name and caveat is kept, in sections that follow the video's chapters.
 - **Works without captions.** Speech is transcribed locally with Whisper on the Apple GPU, in about 100 languages.
-- **Sees the screen.** Slides, code, charts and demos are captured at each scene change and placed in the Article where they are discussed.
+- **Sees the screen.** Slides, code, charts and demos are captured once they are complete, never while the screen is still empty, and placed in the Article where they are discussed.
 - **Written in the video's language.** An Indonesian video gives an Indonesian Article, an English one an English Article.
 - **Clickable timestamps.** Every `[12:34]` opens the video at that moment.
 - **Live progress.** Watch each Stage run, then read the Article as it streams in. Refreshing the page reconnects to the running Job.
@@ -73,13 +73,13 @@ Tools like Gemini only write a really detailed summary of a YouTube video when t
 ```mermaid
 flowchart LR
     D["Download<br/>yt-dlp"] --> T["Transcribe<br/>Whisper, on your Mac"]
-    D --> F["Frames<br/>ffmpeg scene detection"]
+    D --> F["Frames<br/>ffmpeg finds each picture"]
     T --> W["Write<br/>Claude streams the Article"]
     F --> W
 ```
 
 1. **Download**: yt-dlp fetches a 720p copy of the Video and its details.
-2. **Transcribe** and **Frames** run side by side: Whisper turns the audio into a timestamped Transcript, and ffmpeg saves a Frame at each scene change. The Video file is deleted afterwards.
+2. **Transcribe** and **Frames** run side by side: Whisper turns the audio into a timestamped Transcript, and ffmpeg saves a Frame of each picture the Video shows, once it is complete. The Video file is deleted afterwards.
 3. **Write**: Claude reads the Transcript and every Frame and streams the Article back, with timestamps and the Frames in place.
 
 Everything is saved in a local Library folder, one folder per Video. A stopped Job keeps its finished Stages, so it can resume where it stopped.
@@ -124,7 +124,7 @@ library/<video-id>/
 | Server | Python 3.13, FastAPI, Uvicorn |
 | Download | yt-dlp |
 | Transcription | mlx-whisper (`whisper-large-v3-turbo`) on the Apple GPU |
-| Frames | ffmpeg scene detection |
+| Frames | ffmpeg scene detection and edge maps |
 | Writing | Claude Opus 5.5 through the Anthropic Python SDK, streamed |
 | Page | Svelte 5, TypeScript, Vite, `marked` and `DOMPurify`, plain CSS |
 | Tests | pytest through the HTTP API, Playwright against the built page |

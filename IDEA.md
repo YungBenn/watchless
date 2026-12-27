@@ -25,7 +25,7 @@ Gemini (and similar tools) can only make a really detailed summary of a YouTube 
 | Language | Python 3.13, managed with `uv` | The best transcription and download tools are Python |
 | Video download | `yt-dlp` | Standard, reliable YouTube downloader; works well from a home connection |
 | Speech-to-text | `mlx-whisper` with `whisper-large-v3-turbo` | Free, runs fast on Apple Silicon, ~100 languages, automatic language detection |
-| Screen capture | `ffmpeg` scene detection | Saves a Frame only when the picture actually changes, so no near-duplicate frames |
+| Screen capture | `ffmpeg` scene detection and edge maps | Saves a Frame of each picture once it is complete, so no empty or near-duplicate Frames |
 | Article writer | Claude Opus 5.5 (Anthropic Python SDK) | Long, faithful, detailed writing; reads transcript and Frames together; streams the article live |
 | Web server | FastAPI + Uvicorn | Small and fast; sends live progress to the page (Server-Sent Events) |
 | Frontend | Svelte 5 + Vite + TypeScript (single-page app, not SvelteKit) | Compiles to tiny plain JavaScript (~10-20 KB), fine-grained reactivity suits live streaming text, components read like HTML |
@@ -41,7 +41,7 @@ Paste URL
   → yt-dlp downloads the video (720p) + metadata (title, channel, description, chapters, duration)
   → in parallel:
       ├─ mlx-whisper transcribes the audio into timestamped text (language auto-detected)
-      └─ ffmpeg saves a Frame at each scene change
+      └─ ffmpeg saves a Frame of each picture, once it is complete
   → Claude receives: transcript with timestamps + Frames with timestamps + chapters + description
   → the article streams into the page live
   → everything is saved to library/<video-id>/; the downloaded video file is deleted
@@ -60,7 +60,7 @@ Paste URL
 
 1. **Download**: one 720p download with audio. Collect title, channel, description, chapters and duration, since chapters give the article its natural structure.
 2. **Transcribe**: `whisper-large-v3-turbo`, language auto-detected (used only as a transcription hint; Claude picks the Article language from the whole transcript), `condition_on_previous_text=False` to avoid Whisper's repetition loops on music or silence. Only one transcription runs at a time (it uses the whole GPU).
-3. **Frames**: ffmpeg scene-change detection with hardware decoding, scaled to 1024 px wide JPEG, a minimum gap between Frames, and a cap of 60 Frames or 1 per minute of video, whichever is larger, never more than 150 (evenly thinned if there are more) to control cost.
+3. **Frames**: ffmpeg with hardware decoding finds each picture the Video shows and saves it once it is complete, as a JPEG up to 1280 px wide, with no empty pictures, a minimum gap between Frames, and a cap of 60 Frames or 1 per minute of video, whichever is larger, never more than 150 (evenly thinned if there are more) to control cost.
 4. **Write**: Claude Opus 5.5, streaming, adaptive thinking, effort `medium`, large output budget (up to 128K tokens) so long videos are never cut off. Server-side refusal fallback enabled. The prompt asks for a complete, section-by-section article that keeps every point, example, number and name, with no compressing.
 5. **Save**: `library/<video-id>/` holds `meta.json`, `transcript.json`, `frames/`, `article.md`. Each Stage's output is saved as soon as it finishes, so a cancelled or failed Job leaves an incomplete Library entry that can be Resumed.
 

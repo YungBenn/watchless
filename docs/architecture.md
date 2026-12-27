@@ -28,7 +28,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     D["download<br/>yt-dlp, 720p"] --> TR["transcribe<br/>Whisper"]
-    D --> FR["frames<br/>ffmpeg scene detection"]
+    D --> FR["frames<br/>ffmpeg finds each picture"]
     TR --> X["delete video.mp4"]
     FR --> X
     X --> WR["write<br/>Claude streams the Article"]
@@ -38,7 +38,12 @@ flowchart LR
 1. **download**: yt-dlp downloads a 720p file with audio into `download/`. Only a finished download is moved to `video.mp4`, so a stopped download never leaves half a Video behind. The metadata goes to `meta.json`: title, channel, description, chapters, duration and thumbnail.
 2. **transcribe** and **frames** run at the same time, each in its own worker thread:
    - **transcribe**: `mlx-whisper` (`whisper-large-v3-turbo`) runs on the Apple GPU and writes timestamped segments to `transcript.json`. YouTube captions are never used. When the Video has no speech, the segment list is empty and the Article is written from the Frames alone (a Visuals-only Article).
-   - **frames**: ffmpeg saves a 1024 px JPEG at each scene change into `frames/`, keeping a minimum gap between Frames. It saves at most max(60, 1 per minute), never more than 150, thinning them evenly. Their index and time go to `frames.json`.
+   - **frames**: ffmpeg reads the Video once, noting hard cuts and, twice a second, a small edge map that shows where the picture has lines, text or texture. From those, each picture in the Video (a slide, a drawing, a shot) gives one Frame, taken once it is complete rather than when it first appears:
+     - drawing or adding to a picture keeps it the same picture; wiping it or moving on starts the next, also without a hard cut;
+     - empty pictures give no Frame, and neither does one that was already shown. A logo that is always on screen does not count as content. A Video with nothing but empty pictures still gets one Frame;
+     - a drawing that takes minutes is also shown on the way there.
+
+     Each Frame is saved into `frames/` as a JPEG up to 1280 px wide, with a minimum gap between Frames. There are at most max(60, 1 per minute), never more than 150; past that, the pictures shown longest are kept, spread evenly. Together they stay small enough for one request to Claude. Their index and time go to `frames.json`.
 3. **Delete the video.** Once both have finished, `video.mp4` is deleted. Everything later Stages need is already on disk, and a 720p Video can take 1 GB per hour.
 4. **write**: the Writer sends Claude one request with the metadata, the timestamped Transcript and every Frame as an inline image. Claude streams back Markdown:
    - a first `<!-- language: xx -->` line with the Article language, which the server takes off and saves;
@@ -80,7 +85,7 @@ Every file is written atomically: to a temporary file first, then renamed.
 | `video_ref.py` | Turns any YouTube URL form (watch, youtu.be, Shorts, with timestamps or playlist parameters) into a video id. |
 | `video_source.py` | Video source: metadata and download through yt-dlp, with typed errors (private, age-restricted, live, blocked, network ...). |
 | `transcriber.py` | Transcriber: mlx-whisper, with `condition_on_previous_text=False` to avoid repetition loops on music. |
-| `frames.py` | Frame extractor: ffmpeg scene detection, the minimum gap and the cap. |
+| `frames.py` | Frame extractor: finds the pictures in a Video with ffmpeg, picks when each is complete, skips empty ones, and keeps the minimum gap and the cap. |
 | `writer.py` | Writer: the prompt, the request and streaming from Claude. Maps API failures to typed errors (missing credentials, refused, failed partway, network). |
 | `estimate.py` | Time and cost estimate shown for Videos over 3 hours. |
 | `adapters.py` | Picks real or fake versions of the three outside boundaries (Video source, Transcriber, Writer) from `WATCHLESS_ADAPTERS`. |

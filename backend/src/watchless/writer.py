@@ -244,8 +244,8 @@ def build_request(
         spoken = f"<transcript>\n{lines}\n</transcript>"
 
     content: list[BetaContentBlockParam] = [{"type": "text", "text": f"{about}\n\n{spoken}"}]
-    # ponytail: every Frame goes inline as base64 (150 Frames at 1024 px is roughly 15 MB, under
-    # the 32 MB request limit); upload them with the Files API if Frames grow past that.
+    # ponytail: every Frame goes inline as base64 (frames.MAX_BYTES keeps them under the 32 MB
+    # request limit); upload them with the Files API if Frames need more than that.
     for frame in frames:
         data = base64.b64encode((frames_dir / frame.file).read_bytes()).decode()
         content.append({"type": "text", "text": f"Frame [[F{frame.index}]] at [{stamp(frame.time)}]"})
